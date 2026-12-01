@@ -1,0 +1,62 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using VetConnect.Web.Models.Entities;
+using VetConnect.Web.Security;
+
+namespace VetConnect.Tests;
+
+// Merkezi rol sabitleri, politika kayıtları ve güvenli demo yapılandırması için temel testlerdir.
+public sealed class SecurityFoundationTests : IClassFixture<WebApplicationFactory<Program>>
+{
+    private readonly WebApplicationFactory<Program> _factory;
+
+    public SecurityFoundationTests(WebApplicationFactory<Program> factory)
+    {
+        _factory = factory;
+    }
+
+    [Fact]
+    public void AppRoles_ContainsAllPlannedRolesWithDisplayNames()
+    {
+        Assert.Equal(3, AppRoles.All.Count);
+        Assert.Contains(AppRoles.Admin, AppRoles.All);
+        Assert.Contains(AppRoles.Veterinarian, AppRoles.All);
+        Assert.Contains(AppRoles.Member, AppRoles.All);
+
+        foreach (var role in AppRoles.All)
+        {
+            Assert.True(AppRoles.DisplayNames.TryGetValue(role, out var label));
+            Assert.False(string.IsNullOrWhiteSpace(label));
+        }
+    }
+
+    [Fact]
+    public void DemoAdminOptions_DisabledByDefaultWithoutHardcodedSecrets()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var options = scope.ServiceProvider.GetRequiredService<IOptions<DemoAdminOptions>>().Value;
+
+        Assert.False(options.Enabled);
+        Assert.True(string.IsNullOrWhiteSpace(options.Password));
+    }
+
+    [Fact]
+    public async Task IdentityAndAuthorizationPolicies_AreRegisteredInDiContainer()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetService<UserManager<ApplicationUser>>();
+        var roleManager = scope.ServiceProvider.GetService<RoleManager<IdentityRole>>();
+        var policyProvider = scope.ServiceProvider.GetRequiredService<IAuthorizationPolicyProvider>();
+
+        Assert.NotNull(userManager);
+        Assert.NotNull(roleManager);
+
+        Assert.NotNull(await policyProvider.GetPolicyAsync(AppPolicies.RequireAdmin));
+        Assert.NotNull(await policyProvider.GetPolicyAsync(AppPolicies.RequireVeterinarian));
+        Assert.NotNull(await policyProvider.GetPolicyAsync(AppPolicies.RequireMember));
+        Assert.NotNull(await policyProvider.GetPolicyAsync(AppPolicies.RequireClinicStaff));
+    }
+}

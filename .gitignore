@@ -1,0 +1,56 @@
+## .NET build & runtime artifacts
+bin/
+obj/
+out/
+artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.log
+*.nupkg
+*.snupkg
+
+## Test & coverage outputs
+TestResults/
+[Bb]uild[Ll]og.*
+coverage*.xml
+coverage*.json
+coverage*.cobertura.xml
+
+## Local SQLite databases & journal files
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+App_Data/
+
+## Secrets, credentials, tokens & local environment overrides
+.env
+.env.*
+secrets.json
+*.secrets.json
+appsettings.Local.json
+appsettings.*.Local.json
+*.pfx
+*.pem
+*.key
+*.crt
+
+## IDE & Editor caches
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+## OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -8,23 +8,25 @@ Bu belge, **Geliştirici A (Backend & Altyapı)** ile **Geliştirici B (Klinik, 
 
 ## 1. Proje Klasör Yapısı
 
-### Mevcut Yapı (Görev 03 itibarıyla doğrulanmış)
+### Mevcut Yapı (Görev 04 itibarıyla doğrulanmış)
 
 ```text
 VetConnect/
 ├── dotnet-tools.json                    # Yerel dotnet-ef (10.0.15) araç bildirimi
 ├── VetConnect.slnx                      # .NET 10 çözüm dosyası
 ├── AGENTS.md                            # Ortak AI ajan ve ekip mühendislik kuralları
-├── README.md                            # Proje özeti, görev dağılımı ve ER diyagramı
+├── README.md                            # Proje özeti, REST API rehberi ve ER diyagramı
 ├── .gitignore                           # Build, SQLite .db ve gizli dosya kuralları
 ├── docs/
 │   └── DEVELOPMENT_CONTRACT.md          # Bu teknik sözleşme
 ├── src/
 │   └── VetConnect.Web/
 │       ├── Controllers/
+│       │   ├── Api/                     # REST API denetleyicileri (/api/veterinarians, /api/appointments, /api/pets/.../vaccinations, /api/reports, /api/antiforgery)
 │       │   ├── AccountController.cs     # Kayıt (yalnızca Üye), giriş, POST çıkış ve AccessDenied
 │       │   ├── AppointmentsController.cs # Randevu CRUD, uygun saat yardımcısı ve durum geçiş ekranları
 │       │   └── HomeController.cs        # Geçici ana sayfa ve hata denetleyicisi
+│       ├── DTOs/                        # REST API ve MCP güvenli Request/Response DTO sözleşmeleri
 │       ├── Data/
 │       │   ├── ApplicationDbContext.cs  # Identity + VetConnect EF Core DbContext
 │       │   ├── Configurations/          # Fluent API tablo, indeks ve CHECK tanımları
@@ -44,12 +46,12 @@ VetConnect/
 │       │   ├── AppointmentModels.cs     # Randevu sorgu, oluşturma, güncelleme ve detay DTO modelleri
 │       │   ├── IAppointmentService.cs   # MVC, REST API ve MCP ortak randevu servis sözleşmesi
 │       │   ├── AppointmentService.cs    # Çakışma, uygun saat, durum makinesi ve BEGIN IMMEDIATE motoru
-│       │   ├── IIdentitySeedService.cs  # Başlangıç rol ve yerel demo admin tohumlama sözleşmesi
-│       │   ├── IdentitySeedService.cs
-│       │   ├── IVeterinarianAccountService.cs # Admin-özel veteriner hesabı yönetim sözleşmesi
-│       │   ├── VeterinarianAccountService.cs
-│       │   ├── IResourceOwnershipService.cs   # Merkezi IDOR ve sahiplik kontrol sözleşmesi
-│       │   └── ResourceOwnershipService.cs
+│       │   ├── IVeterinarianQueryService.cs / VeterinarianQueryService.cs # LINQ veteriner filtreleme
+│       │   ├── IVaccinationQueryService.cs / VaccinationQueryService.cs   # Sahiplik korumalı aşı sorguları
+│       │   ├── IReportService.cs / ReportService.cs                       # Admin hizmet bazlı LINQ raporu
+│       │   ├── IIdentitySeedService.cs / IdentitySeedService.cs
+│       │   ├── IVeterinarianAccountService.cs / VeterinarianAccountService.cs
+│       │   └── IResourceOwnershipService.cs / ResourceOwnershipService.cs
 │       ├── ViewModels/
 │       │   ├── Account/                 # RegisterViewModel, LoginViewModel
 │       │   └── Appointments/            # Create/Edit/Index/Reason ViewModel sınıfları
@@ -57,7 +59,7 @@ VetConnect/
 │       ├── wwwroot/                     # Statik varlıklar (CSS, JS, Bootstrap, jQuery)
 │       ├── appsettings.json             # Temel ayarlar (gizli bilgi içermez)
 │       ├── appsettings.Development.json
-│       ├── Program.cs                   # DI, SQLite, Identity, aktif oturum koruması, seed ve pipeline
+│       ├── Program.cs                   # DI, SQLite, Identity, API 401/403 ProblemDetails, X-CSRF-TOKEN, Dev OpenAPI
 │       └── VetConnect.Web.csproj
 └── tests/
     └── VetConnect.Tests/
@@ -71,16 +73,14 @@ VetConnect/
         ├── AppointmentServiceTests.cs           # Randevu kuralları, çakışma, slot hesabı, durum geçişleri ve yetki
         ├── AppointmentConcurrencyTests.cs       # Ayrı bağlantı/DbContext ile tekrarlı SQLite eş zamanlılık testleri
         ├── AppointmentMvcFlowTests.cs           # MVC randevu CRUD, sahte fiyat/süre manipülasyonu ve CSRF testleri
+        ├── RestApiIntegrationTests.cs           # Tüm REST API uçları, DTO güvenliği, LINQ rapor, CSRF ve 401/403/409
         ├── WebSmokeTests.cs                     # HTTP GET / smoke ve güvenli çerez testleri
         └── VetConnect.Tests.csproj
 ```
 
-### Planlanan Ek Klasörler `[Planlanan — Sonraki Görevler]`
+### Planlanan Ek Klasörler `[Planlanan — Sonraki Görev]`
 
-Gereksiz boş klasör oluşturmama kuralı gereği aşağıdaki klasörler ilgili görev başladığında eklenecektir:
-
-- `src/VetConnect.Web/DTOs/` — REST API ve MCP giriş/çıkış sözleşmeleri (Geliştirici A).
-- `src/VetConnect.Web/Mcp/` — `ModelContextProtocol.AspNetCore` araçları ve sunucu kaydı (Geliştirici A).
+- `src/VetConnect.Web/Mcp/` — `ModelContextProtocol.AspNetCore` araçları ve sunucu kaydı (Geliştirici A — Görev 05).
 
 ---
 
@@ -116,6 +116,9 @@ MVC Controllers       REST API       MCP Tools
 | `IVeterinarianAccountService` | **Uygulandı** | Geliştirici A | Yalnızca Admin yetkisiyle veteriner hesabı oluşturma, mevcut kullanıcıyla ilişkilendirme ve geçmişi koruyarak pasifleştirme |
 | `IResourceOwnershipService` | **Uygulandı** | Geliştirici A | Hayvan, aşı, randevu, muayene notu ve veteriner müsaitliği için merkezi sahiplik ve IDOR kontrolü |
 | `IAppointmentService` | **Uygulandı** | Geliştirici A | Uygun saat hesaplama, randevu CRUD, çakışma kontrolü, `BEGIN IMMEDIATE` eş zamanlılık kilidi, durum geçişleri ve güvenli silme |
+| `IVeterinarianQueryService` | **Uygulandı** | Geliştirici A | Aktif veterinerlerin uzmanlık ve hizmet filtreli LINQ sorgulaması (REST API & MCP ortak) |
+| `IVaccinationQueryService` | **Uygulandı** | Geliştirici A | Kaynak sahipliği korumalı aşı geçmişi ve yaklaşan aşı LINQ sorgulaması (REST API & MCP ortak) |
+| `IReportService` | **Uygulandı** | Geliştirici A | Admin-özel hizmet bazlı randevu ve kesin decimal ücret snapshot toplam raporu |
 | Klinik, Hizmet, Veteriner servisleri | `[Planlanan]` | Geliştirici B | Klinik, çalışma saati, hizmet, veteriner CRUD ve müsaitlik yönetimi (`IVeterinarianAccountService` ve `IResourceOwnershipService` ile entegre) |
 | Hasta ve Sağlık ekranları | `[Planlanan]` | Geliştirici B | Evcil hayvan, aşı geçmişi ve veteriner muayene notu ekran akışları (`IResourceOwnershipService` ile korumalı) |
 
@@ -435,8 +438,8 @@ AND existing.EndTimeUtc > requestedStartUtc
 - **CSRF Koruması:** `Program.cs` içinde global `AutoValidateAntiforgeryTokenAttribute` aktiftir. Tüm durum değiştiren MVC formlarında ASP.NET Core Tag Helper'ları (`<form asp-action="...">`) otomatik olarak Anti-Forgery Token üretir.
 - **XSS Koruması:** Razor `@Model.Property` varsayılan HTML kodlaması korunur; kullanıcı girdilerinde `@Html.Raw(...)` kesinlikle kullanılmaz. Oturum çerezleri `HttpOnly = true`, `SameSite = Lax` olarak yapılandırılmıştır.
 - **Sunucu Taraflı Validation:** Data Annotations ve servis katmanı iş kuralı kontrolleri sunucuda zorunlu olarak işletilir.
-- **API DTO Kullanımı `[Planlanan]`:** REST API uç noktaları doğrudan EF Core Entity sınıflarını almaz veya döndürmez; yalnızca `DTOs/` altındaki sınıflar kullanılır.
-- **MCP Kullanıcı Kimliği Doğrulaması `[Planlanan]`:** MCP sunucusu anonim veya kontrolsüz veri erişimine izin vermez; her MCP araç çağrısı doğrulanmış kullanıcı bağlamı (`ClaimsPrincipal` / kimlik tokenı) ile ortak servis katmanındaki aynı rol ve sahiplik kurallarına tabi olacaktır.
+- **API DTO Kullanımı (Uygulandı):** Tüm REST API uç noktaları (`Controllers/Api/`) yalnızca `DTOs/` altındaki sınıfları kullanır; `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp`, e-posta/telefon gibi kişisel iletişim verileri ve yetkisiz muayene notları JSON yanıtlarına alınmaz. `/api/` yollarında anonim/yetkisiz erişimler HTML yönlendirme yerine `401`/`403` `ProblemDetails` döndürür; cookie tabanlı yazma uçlarında `X-CSRF-TOKEN` başlığı ile CSRF doğrulaması zorunludur.
+- **MCP Kullanıcı Kimliği Doğrulaması `[Planlanan — Görev 05]`:** MCP sunucusu anonim veya kontrolsüz veri erişimine izin vermez; her MCP araç çağrısı doğrulanmış kullanıcı bağlamı ile ortak servis katmanındaki (`IAppointmentService`, `IVeterinarianQueryService`, `IVaccinationQueryService`, `IReportService`) aynı rol ve sahiplik kurallarına tabi olacaktır.
 - **Demo Yönetici Hesabı Güvenliği:** `DemoAdminOptions` varsayılan olarak `Enabled = false` durumundadır. Üretim (`Production`) ortamında kesinlikle etkinleştirilmez. Geliştirme/sunum aşamasında örnek yönetici hesabı gerekiyorsa bilgiler Git'e yazılmadan şu şekilde yerel makinede tanımlanacaktır:
 
 ```bash
@@ -458,7 +461,7 @@ dotnet user-secrets set "DemoAdmin:Password" "<yerel-demo-parolasi>" --project s
 | **Veteriner & Müsaitlik** | — | Veteriner, Uzmanlık, Veteriner-Hizmet ve Müsaitlik ekranları |
 | **Hasta & Sağlık** | — | Evcil Hayvan, Aşı Kayıtları ve Muayene Notu ekranları (yetki kurallarına uyarak) |
 | **Randevu & Çakışma** | `IAppointmentService`, `AppointmentService`, `AppointmentsController`, `Views/Appointments/` **(Tamamlandı)** | Takvim/arayüz iyileştirmeleri ve muayene notu ekranı (iş kuralını `IAppointmentService` ve `IResourceOwnershipService` üzerinden kullanır) |
-| **REST API & MCP** | `Controllers/Api/`, `DTOs/`, `Mcp/` `[Planlanan]` | — |
+| **REST API & MCP** | `Controllers/Api/`, `DTOs/`, `IVeterinarianQueryService`, `IVaccinationQueryService`, `IReportService` **(REST API Tamamlandı)**; `Mcp/` `[Planlanan]` | — |
 | **Admin Paneli & UI** | — | Admin Paneli, `_Layout.cshtml`, `wwwroot/css`, `wwwroot/js`, Bootstrap 5 tasarım |
 | **Testler** | Mimari, DB, güvenlik, çakışma, API ve MCP testleri | Klinik, hizmet, veteriner, hayvan, aşı ve muayene fonksiyonel testleri |
 

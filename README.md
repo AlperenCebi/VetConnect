@@ -25,7 +25,7 @@ Aynı iş kuralları (özellikle randevu çakışma kontrolü ve veri sahipliği
 - **Framework & Dil:** ASP.NET Core MVC (.NET 10 LTS), C#
 - **Veri Erişimi & Veritabanı:** Entity Framework Core (`10.0.15`, Code First, Migrations, LINQ), SQLite
 - **Kimlik Doğrulama & Yetkilendirme:** ASP.NET Core Identity (`10.0.15`, rol bazlı yetkilendirme: `Admin`, `Veterinarian`, `Member`)
-- **MCP Entegrasyonu (Planlanan):** `ModelContextProtocol.AspNetCore`, MCP Inspector
+- **MCP Entegrasyonu:** `ModelContextProtocol.AspNetCore` (`2.4.0`, Streamable HTTP `/mcp`), `@modelcontextprotocol/inspector`
 - **Ön Yüz:** Bootstrap 5, HTML5, CSS3, JavaScript, jQuery
 - **Test & Sürüm Kontrolü:** xUnit, `Microsoft.AspNetCore.Mvc.Testing`, Git, GitHub
 
@@ -305,6 +305,132 @@ Tüm REST API uç noktaları `/api/` öneki altında konumlanır, doğrudan Enti
    - Yazma işlemi (`POST /api/appointments`) öncesinde `GET /api/antiforgery/token` çağrısından dönen `token` değerini `X-CSRF-TOKEN` başlığına ekleyerek istek gönderin.
 4. Teslim raporu için ekran görüntüsü alınacak önerilen kanıtlar: `GET /openapi/v1.json`, `GET /api/veterinarians?serviceId=...`, `GET /api/appointments/availability`, `POST /api/appointments` (`201 Created` ve çakışmada `409 Conflict`), `GET /api/pets/{petId}/vaccinations/upcoming`, anonim `401` / yetkisiz `403` `ProblemDetails` ve Admin `GET /api/reports/services`.
 
+## MCP Sunucusu Dokümantasyonu
+
+VetConnect, yapay zekâ istemcilerinin (ör. MCP Inspector ve MCP uyumlu asistanlar) aynı iş kuralları ve aynı yetkilendirme sınırları içinde güvenli biçimde çalışabilmesi için resmî **Model Context Protocol (MCP)** C# SDK (`ModelContextProtocol.AspNetCore 2.4.0`, `.NET 10 LTS`) ile bütünleşik bir MCP sunucusu sunar.
+
+### Mimari ve Ortak Servis Katmanı
+
+MVC ekranları, REST API controller'ları ve MCP araçları kendi iş kuralını tekrar yazmaz; tamamı aynı ortak servisleri ve aynı SQLite veritabanını kullanır (MCP araçları dahili HTTP isteği yapmaz, doğrudan DI üzerinden ortak servisleri çağırır):
+
+```mermaid
+flowchart LR
+    MVC["ASP.NET Core MVC\n(/Appointments/*)"] --> APP["Ortak Servis Katmanı\nIAppointmentService\nIVaccinationQueryService\nIResourceOwnershipService"]
+    API["REST API\n(/api/*)"] --> APP
+    MCP["MCP Sunucusu\n(POST /mcp — Streamable HTTP)"] --> APP
+    APP --> DB[("SQLite + EF Core\nBEGIN IMMEDIATE Kilidi")]
+```
+
+### Uç Nokta, Transport ve Kimlik Doğrulama
+
+| Özellik | Değer |
+|---|---|
+| **SDK Paketi** | `ModelContextProtocol.AspNetCore` (`2.4.0`) |
+| **Transport & Uç Nokta** | Streamable HTTP — `POST /mcp` (`HttpServerSessionMode.Stateless`) |
+| **Protokol Uyumluluğu** | `GET /mcp` ve `DELETE /mcp` için kimlik doğrulamalı `405 Method Not Allowed` (`Allow: POST`) |
+| **Kimlik Doğrulama** | ASP.NET Core Identity oturum çerezi (`RequireAuthorization()`), anonim istekte `401 application/problem+json` (HTML Login yönlendirmesi yapılmaz) |
+| **Aktif Hesap Kontrolü** | `OnValidatePrincipal` her MCP çağrısında `SecurityStamp` ve `IsActive` alanını doğrular; pasifleştirilen hesap bir sonraki çağrıda anında `401` alır |
+| **Origin Koruması** | `McpOriginValidationMiddleware` izin listesinde (`Mcp:AllowedOrigins`) olmayan çapraz kaynaklı istekleri `403 application/problem+json` ile reddeder (DNS rebinding / CSRF koruması) |
+
+> **Üretim (Production) Güvenlik Notu:** Ders ve yerel geliştirme ortamında mevcut ASP.NET Core Identity oturum çerezi + Stateless HTTP + Origin doğrulaması ek bir kimlik mimarisi karmaşıklığı olmadan kullanıcı bazlı güvenliği sağlar. Çok kiracılı veya herkese açık uzak üretim (remote MCP) kurulumlarında, MCP Authorization spesifikasyonu doğrultusunda **OAuth 2.1 + Protected Resource Metadata (RFC 9728)** akışına geçilmesi önerilir.
+
+### Tanımlı MCP Araçları
+
+| Araç Adı | Tür & Annotations | Giriş Parametreleri | Davranış ve Güvenlik Kuralları |
+|---|---|---|---|
+| `uygun_saatler` | Salt okunur (`readOnlyHint: true`, `idempotentHint: true`) | `hizmetId` (zorunlu), `tarih` (`YYYY-MM-DD`, zorunlu), `veterinerId` (isteğe bağlı) | Ortak `IAppointmentService.GetAvailableSlotsAsync` ile boş slotları ve hizmet süresini döner. Geçmiş tarih/geçersiz hizmette hata verir; başka müşterilerin randevularını sızdırmaz. |
+| `asi_takvimi` | Salt okunur (`readOnlyHint: true`, `idempotentHint: true`) | `hayvanAdi` (veya `hayvanId`), `yaklasanGunSayisi` (`1–365`, varsayılan `30`) | Yalnızca oturum açmış kullanıcının erişmeye yetkili olduğu hayvanlarda arama yapar. Aynı isimde birden fazla yetkili hayvan varsa otomatik seçim yapmaz, `MultipleMatches` listesi döner. Başka kullanıcının hayvan adı veya ID'si tahmin edildiğinde veri sızdırmaz. |
+| `randevu_olustur` | **Veri değiştiren** (`readOnlyHint: false`, `idempotentHint: false`, kullanıcı onayı gerektirir) | `hayvanId`, `hizmetId`, `veterinerId`, `baslangicZamani` (ISO-8601 UTC veya `YYYY-MM-DDTHH:mm`), `notlar` (isteğe bağlı) | Kimliği yalnızca `HttpContext.User`'dan alır; istemciden gelen `userId`/fiyat/süre/durum alanlarını kabul etmez. Ortak `IAppointmentService.CreateAppointmentAsync` ile her zaman `Pending` durumunda randevu oluşturur; çakışma ve mükerrer kayıtları reddeder. |
+
+### Örnek MCP Araç Çıktıları (Gerçek `@modelcontextprotocol/inspector` CLI Yanıtları)
+
+**1) `asi_takvimi` (Yetkili Hayvan — `Boncuk`):**
+
+```json
+{
+  "basarili": true,
+  "hayvanId": 1,
+  "evcilHayvanAdi": "Boncuk",
+  "yaklasanGunAraligi": 30,
+  "asiGecmisi": [
+    {
+      "asiAdi": "Kuduz Asisi",
+      "uygulamaTarihi": "2026-06-05",
+      "sonrakiDozTarihi": "2026-12-14",
+      "durum": "Yaklaşıyor",
+      "uygulayanVeteriner": "Dr. Selin Kaya"
+    }
+  ],
+  "yaklasanAsilar": [
+    {
+      "asiAdi": "Kuduz Asisi",
+      "uygulamaTarihi": "2026-06-05",
+      "sonrakiDozTarihi": "2026-12-14",
+      "kalanGun": 11,
+      "durum": "Yaklaşıyor"
+    }
+  ]
+}
+```
+
+**2) `randevu_olustur` (Başarılı Oluşturma):**
+
+```json
+{
+  "basarili": true,
+  "randevuId": 1,
+  "tarihSaatYerel": "2026-12-05 10:00",
+  "bitisSaatYerel": "10:30",
+  "baslangicUtc": "2026-12-05T07:00:00Z",
+  "bitisUtc": "2026-12-05T07:30:00Z",
+  "saatDilimi": "Europe/Istanbul",
+  "evcilHayvan": "Boncuk",
+  "veteriner": "Uzm. Vet. Hek. Dr. Selin Kaya",
+  "klinik": "Sakarya Merkez Veteriner Klinigi",
+  "hizmet": "Genel Muayene",
+  "sureDakika": 30,
+  "ucret": 500.0,
+  "durum": "Pending"
+}
+```
+
+**3) `randevu_olustur` (Aynı Saate Mükerrer Deneme — `isError: true`):**
+
+```json
+{
+  "basarili": false,
+  "hataKodu": "Conflict",
+  "mesaj": "Seçilen veteriner hekimin bu zaman aralığında başka bir aktif randevusu bulunmaktadır."
+}
+```
+
+### MCP Inspector ile Yerel Test Adımları
+
+1. VetConnect uygulamasını geliştirme ortamında başlatın:
+   ```bash
+   dotnet run --project src/VetConnect.Web
+   ```
+2. Tarayıcıdan `/Account/Login` veya `/Account/Register` üzerinden giriş yapıp oturum çerezini (`.AspNetCore.Identity.Application=<değer>`) alın.
+3. **Etkileşimli MCP Inspector Arayüzü** ile bağlanmak için (`appsettings.Development.json` içinde `http://localhost:6274` ve `http://127.0.0.1:6274` varsayılan olarak izinli tanımlanmıştır):
+   ```bash
+   npx @modelcontextprotocol/inspector
+   ```
+   - Transport: **Streamable HTTP**
+   - URL: `http://127.0.0.1:<port>/mcp`
+   - Custom Headers: `Cookie: .AspNetCore.Identity.Application=<oturum-cerezi>`
+4. **Komut Satırı (CLI) Doğrulama Örnekleri:**
+   ```bash
+   npx @modelcontextprotocol/inspector --cli http://127.0.0.1:<port>/mcp --transport http --method tools/list --header "Cookie: .AspNetCore.Identity.Application=<oturum-cerezi>"
+   npx @modelcontextprotocol/inspector --cli http://127.0.0.1:<port>/mcp --transport http --method tools/call --tool-name uygun_saatler --tool-arg hizmetId=1 --tool-arg tarih=2026-12-07 --header "Cookie: .AspNetCore.Identity.Application=<oturum-cerezi>"
+   npx @modelcontextprotocol/inspector --cli http://127.0.0.1:<port>/mcp --transport http --method tools/call --tool-name asi_takvimi --tool-arg hayvanAdi=Boncuk --header "Cookie: .AspNetCore.Identity.Application=<oturum-cerezi>"
+   npx @modelcontextprotocol/inspector --cli http://127.0.0.1:<port>/mcp --transport http --method tools/call --tool-name randevu_olustur --tool-arg hayvanId=1 --tool-arg hizmetId=1 --tool-arg veterinerId=1 --tool-arg baslangicZamani=2026-12-07T10:00 --tool-arg "notlar=MCP test randevusu" --header "Cookie: .AspNetCore.Identity.Application=<oturum-cerezi>"
+   ```
+5. **Teslim Raporu Ekran Görüntüsü Yer Tutucusu / Kontrol Listesi:**
+   - `[Ekran Görüntüsü 1 — eklenecek]:` MCP Inspector `Tools` sekmesinde `uygun_saatler`, `asi_takvimi` ve `randevu_olustur` araçlarının keşfi
+   - `[Ekran Görüntüsü 2 — eklenecek]:` `uygun_saatler` ve `asi_takvimi` başarılı çağrı çıktıları
+   - `[Ekran Görüntüsü 3 — eklenecek]:` `randevu_olustur` çağrısının ardından aynı randevunun MVC `/Appointments/Details/{id}` ekranında `Onay Bekliyor` durumunda görünmesi
+   - **Güvenlik Hatırlatması:** Ekran görüntüsü almadan önce özel başlık (Header) alanındaki `.AspNetCore.Identity.Application` oturum çerezini ve varsa parolaları mutlaka gizleyin/maskeleyin.
+
 ## Teknik Dokümantasyon ve Kurallar
 
 - **Ortak Geliştirme Sözleşmesi:** [`docs/DEVELOPMENT_CONTRACT.md`](docs/DEVELOPMENT_CONTRACT.md)
@@ -328,6 +454,6 @@ dotnet test VetConnect.slnx
 - [x] ASP.NET Core Identity üyelik (kayıt/giriş/POST çıkış/AccessDenied), idempotent rol/demo-admin tohumlama, Admin-özel veteriner hesabı servisi ve merkezi kaynak sahipliği (IDOR önleme) altyapısı tamamlandı.
 - [x] Ortak randevu yönetim motoru (`IAppointmentService`), çakışma algoritması, 15 dk adımlı uygun saat hesaplama, SQLite `BEGIN IMMEDIATE` eş zamanlılık kilidi, durum geçişleri ve MVC randevu ekranları tamamlandı.
 - [x] REST API uç noktaları (`/api/veterinarians`, `/api/appointments/*`, `/api/pets/{petId}/vaccinations/*`, `/api/reports/services`), DTO sözleşmeleri, LINQ raporlama, CSRF + ProblemDetails ve Development-only OpenAPI desteği tamamlandı.
+- [x] MCP sunucusu entegrasyonu (`ModelContextProtocol.AspNetCore 2.4.0`, Streamable HTTP `/mcp`, kimlik doğrulama + Origin koruması, `uygun_saatler`, `asi_takvimi`, `randevu_olustur` araçları ve `@modelcontextprotocol/inspector` doğrulaması) tamamlandı.
 - [ ] Klinik, hizmet, veteriner, evcil hayvan, aşı ve muayene modülleri.
-- [ ] MCP sunucusu entegrasyonu.
 - [ ] Kapsamlı güvenlik, fonksiyonel ve entegrasyon testleri.

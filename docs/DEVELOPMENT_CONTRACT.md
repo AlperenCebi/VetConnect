@@ -8,14 +8,14 @@ Bu belge, **Geliştirici A (Backend & Altyapı)** ile **Geliştirici B (Klinik, 
 
 ## 1. Proje Klasör Yapısı
 
-### Mevcut Yapı (Görev 04 itibarıyla doğrulanmış)
+### Mevcut Yapı (Görev 05 itibarıyla doğrulanmış)
 
 ```text
 VetConnect/
 ├── dotnet-tools.json                    # Yerel dotnet-ef (10.0.15) araç bildirimi
 ├── VetConnect.slnx                      # .NET 10 çözüm dosyası
 ├── AGENTS.md                            # Ortak AI ajan ve ekip mühendislik kuralları
-├── README.md                            # Proje özeti, REST API rehberi ve ER diyagramı
+├── README.md                            # Proje özeti, REST API + MCP rehberi ve ER diyagramı
 ├── .gitignore                           # Build, SQLite .db ve gizli dosya kuralları
 ├── docs/
 │   └── DEVELOPMENT_CONTRACT.md          # Bu teknik sözleşme
@@ -31,6 +31,12 @@ VetConnect/
 │       │   ├── ApplicationDbContext.cs  # Identity + VetConnect EF Core DbContext
 │       │   ├── Configurations/          # Fluent API tablo, indeks ve CHECK tanımları
 │       │   └── Migrations/              # EF Core Code First migration dosyaları
+│       ├── Mcp/                         # ModelContextProtocol.AspNetCore (2.4.0) Streamable HTTP MCP katmanı
+│       │   ├── McpOptions.cs            # İzinli Origin yapılandırma modeli (Mcp:AllowedOrigins)
+│       │   ├── McpOriginValidationMiddleware.cs # Çapraz kaynak (DNS rebinding / CSRF) Origin doğrulaması
+│       │   ├── McpToolResults.cs        # MCP araçları için tutarlı JSON ve hata zarfı yardımcıları
+│       │   ├── AppointmentMcpTools.cs   # uygun_saatler ve randevu_olustur MCP araçları
+│       │   └── VaccinationMcpTools.cs   # asi_takvimi MCP aracı (sahiplik ve MultipleMatches korumalı)
 │       ├── Models/
 │       │   ├── Entities/                # 12 ortak alan varlığı (Entity)
 │       │   ├── Enums/                   # AppointmentStatus enum'ı
@@ -47,7 +53,7 @@ VetConnect/
 │       │   ├── IAppointmentService.cs   # MVC, REST API ve MCP ortak randevu servis sözleşmesi
 │       │   ├── AppointmentService.cs    # Çakışma, uygun saat, durum makinesi ve BEGIN IMMEDIATE motoru
 │       │   ├── IVeterinarianQueryService.cs / VeterinarianQueryService.cs # LINQ veteriner filtreleme
-│       │   ├── IVaccinationQueryService.cs / VaccinationQueryService.cs   # Sahiplik korumalı aşı sorguları
+│       │   ├── IVaccinationQueryService.cs / VaccinationQueryService.cs   # Sahiplik korumalı aşı ve yetkili hayvan arama sorguları
 │       │   ├── IReportService.cs / ReportService.cs                       # Admin hizmet bazlı LINQ raporu
 │       │   ├── IIdentitySeedService.cs / IdentitySeedService.cs
 │       │   ├── IVeterinarianAccountService.cs / VeterinarianAccountService.cs
@@ -58,8 +64,8 @@ VetConnect/
 │       ├── Views/                       # Razor görünümleri (Home, Account, Appointments, Shared)
 │       ├── wwwroot/                     # Statik varlıklar (CSS, JS, Bootstrap, jQuery)
 │       ├── appsettings.json             # Temel ayarlar (gizli bilgi içermez)
-│       ├── appsettings.Development.json
-│       ├── Program.cs                   # DI, SQLite, Identity, API 401/403 ProblemDetails, X-CSRF-TOKEN, Dev OpenAPI
+│       ├── appsettings.Development.json # Yerel geliştirme ayarları (MCP Inspector localhost:6274 izni)
+│       ├── Program.cs                   # DI, SQLite, Identity, API/MCP 401/403/405 ProblemDetails, X-CSRF-TOKEN, Dev OpenAPI, Streamable HTTP /mcp
 │       └── VetConnect.Web.csproj
 └── tests/
     └── VetConnect.Tests/
@@ -74,13 +80,10 @@ VetConnect/
         ├── AppointmentConcurrencyTests.cs       # Ayrı bağlantı/DbContext ile tekrarlı SQLite eş zamanlılık testleri
         ├── AppointmentMvcFlowTests.cs           # MVC randevu CRUD, sahte fiyat/süre manipülasyonu ve CSRF testleri
         ├── RestApiIntegrationTests.cs           # Tüm REST API uçları, DTO güvenliği, LINQ rapor, CSRF ve 401/403/409
+        ├── McpServerIntegrationTests.cs         # Gerçek McpClient protokolü, 401/403/405, 3 MCP aracı, IDOR, MultipleMatches ve katmanlar arası çakışma
         ├── WebSmokeTests.cs                     # HTTP GET / smoke ve güvenli çerez testleri
         └── VetConnect.Tests.csproj
 ```
-
-### Planlanan Ek Klasörler `[Planlanan — Sonraki Görev]`
-
-- `src/VetConnect.Web/Mcp/` — `ModelContextProtocol.AspNetCore` araçları ve sunucu kaydı (Geliştirici A — Görev 05).
 
 ---
 
@@ -439,7 +442,7 @@ AND existing.EndTimeUtc > requestedStartUtc
 - **XSS Koruması:** Razor `@Model.Property` varsayılan HTML kodlaması korunur; kullanıcı girdilerinde `@Html.Raw(...)` kesinlikle kullanılmaz. Oturum çerezleri `HttpOnly = true`, `SameSite = Lax` olarak yapılandırılmıştır.
 - **Sunucu Taraflı Validation:** Data Annotations ve servis katmanı iş kuralı kontrolleri sunucuda zorunlu olarak işletilir.
 - **API DTO Kullanımı (Uygulandı):** Tüm REST API uç noktaları (`Controllers/Api/`) yalnızca `DTOs/` altındaki sınıfları kullanır; `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp`, e-posta/telefon gibi kişisel iletişim verileri ve yetkisiz muayene notları JSON yanıtlarına alınmaz. `/api/` yollarında anonim/yetkisiz erişimler HTML yönlendirme yerine `401`/`403` `ProblemDetails` döndürür; cookie tabanlı yazma uçlarında `X-CSRF-TOKEN` başlığı ile CSRF doğrulaması zorunludur.
-- **MCP Kullanıcı Kimliği Doğrulaması `[Planlanan — Görev 05]`:** MCP sunucusu anonim veya kontrolsüz veri erişimine izin vermez; her MCP araç çağrısı doğrulanmış kullanıcı bağlamı ile ortak servis katmanındaki (`IAppointmentService`, `IVeterinarianQueryService`, `IVaccinationQueryService`, `IReportService`) aynı rol ve sahiplik kurallarına tabi olacaktır.
+- **MCP Kullanıcı Kimliği Doğrulaması (Uygulandı):** `/mcp` uç noktası `ModelContextProtocol.AspNetCore 2.4.0` ile Stateless Streamable HTTP modunda (`POST /mcp`, kimlik doğrulamalı `GET`/`DELETE` için `405 Allow: POST`) yayınlanır ve `.RequireAuthorization()` ile korunur. Anonim istekler HTML Login yönlendirmesi yerine `401 application/problem+json` döner; `McpOriginValidationMiddleware` izin listesinde (`Mcp:AllowedOrigins`) olmayan çapraz kaynaklı istekleri `403 application/problem+json` ile engeller. Her araç çağrısı `OnValidatePrincipal` (`IsActive` + `SecurityStamp`) doğrulamasından geçen `HttpContext.User` bağlamıyla ortak servisleri (`IAppointmentService`, `IVaccinationQueryService`, `IResourceOwnershipService`) çağırır; istemciden gelen `userId`/fiyat/süre/durum parametreleri dikkate alınmaz. Çok kiracılı uzak üretim kurulumlarında MCP OAuth 2.1 + RFC 9728 geçişi önerilir.
 - **Demo Yönetici Hesabı Güvenliği:** `DemoAdminOptions` varsayılan olarak `Enabled = false` durumundadır. Üretim (`Production`) ortamında kesinlikle etkinleştirilmez. Geliştirme/sunum aşamasında örnek yönetici hesabı gerekiyorsa bilgiler Git'e yazılmadan şu şekilde yerel makinede tanımlanacaktır:
 
 ```bash
@@ -461,7 +464,7 @@ dotnet user-secrets set "DemoAdmin:Password" "<yerel-demo-parolasi>" --project s
 | **Veteriner & Müsaitlik** | — | Veteriner, Uzmanlık, Veteriner-Hizmet ve Müsaitlik ekranları |
 | **Hasta & Sağlık** | — | Evcil Hayvan, Aşı Kayıtları ve Muayene Notu ekranları (yetki kurallarına uyarak) |
 | **Randevu & Çakışma** | `IAppointmentService`, `AppointmentService`, `AppointmentsController`, `Views/Appointments/` **(Tamamlandı)** | Takvim/arayüz iyileştirmeleri ve muayene notu ekranı (iş kuralını `IAppointmentService` ve `IResourceOwnershipService` üzerinden kullanır) |
-| **REST API & MCP** | `Controllers/Api/`, `DTOs/`, `IVeterinarianQueryService`, `IVaccinationQueryService`, `IReportService` **(REST API Tamamlandı)**; `Mcp/` `[Planlanan]` | — |
+| **REST API & MCP** | `Controllers/Api/`, `DTOs/`, `IVeterinarianQueryService`, `IVaccinationQueryService`, `IReportService`, `Mcp/` **(REST API ve MCP Tamamlandı)** | — |
 | **Admin Paneli & UI** | — | Admin Paneli, `_Layout.cshtml`, `wwwroot/css`, `wwwroot/js`, Bootstrap 5 tasarım |
 | **Testler** | Mimari, DB, güvenlik, çakışma, API ve MCP testleri | Klinik, hizmet, veteriner, hayvan, aşı ve muayene fonksiyonel testleri |
 

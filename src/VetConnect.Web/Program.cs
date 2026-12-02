@@ -184,7 +184,9 @@ builder.Services
     .WithHttpTransport(httpOptions =>
     {
         httpOptions.SessionMode = HttpServerSessionMode.Stateless;
-    });
+    })
+    .WithTools<AppointmentMcpTools>()
+    .WithTools<VaccinationMcpTools>();
 
 // Ortak uygulama servisleri: MVC, REST API ve gelecekteki MCP katmanları aynı servisleri tüketir.
 builder.Services.AddScoped<IIdentitySeedService, IdentitySeedService>();
@@ -273,6 +275,20 @@ if (app.Environment.IsDevelopment())
 
 // MCP endpoint'i kimlik doğrulaması olmadan asla erişilebilir değildir.
 app.MapMcp("/mcp").RequireAuthorization();
+
+// MCP Streamable HTTP spesifikasyonu gereği Stateless sunucular, isteğe bağlı SSE dinleme
+// akışını (GET /mcp) veya oturum kapatma isteğini (DELETE /mcp) sunmuyorsa 404 yerine
+// 405 Method Not Allowed (Allow: POST) döndürmelidir; aksi hâlde MCP Inspector gibi
+// standart uyumlu istemciler bağlantıyı hata durumuna geçirir.
+app.MapMethods("/mcp", [HttpMethods.Get, HttpMethods.Delete], (HttpContext context) =>
+{
+    context.Response.Headers.Allow = HttpMethods.Post;
+    return Results.Problem(
+        title: "Yöntem Desteklenmiyor",
+        detail: "VetConnect MCP sunucusu Stateless Streamable HTTP modunda çalışır; yalnızca POST /mcp desteklenir.",
+        statusCode: StatusCodes.Status405MethodNotAllowed,
+        instance: context.Request.Path);
+}).RequireAuthorization();
 
 app.MapStaticAssets();
 

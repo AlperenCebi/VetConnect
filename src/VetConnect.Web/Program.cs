@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +39,8 @@ builder.Services
     .AddDefaultTokenProviders();
 
 // Oturum çerezlerinde XSS yoluyla çerez okunmasını engellemek için HttpOnly etkinleştirilir;
-// SameSite=Lax ayarı CSRF riskini azaltır. Giriş, çıkış ve yetkisiz erişim yolları açıkça tanımlanır.
+// SameSite=Lax ayarı CSRF riskini azaltır. /api/ isteklerinde HTML yönlendirme yerine
+// RFC 7807 uyumlu 401/403 ProblemDetails döndürülür.
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
@@ -48,8 +51,46 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
     options.SlidingExpiration = true;
 
+    options.Events.OnRedirectToLogin = async context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            context.Response.ContentType = "application/problem+json; charset=utf-8";
+            await context.Response.WriteAsJsonAsync(new ProblemDetails
+            {
+                Status = StatusCodes.Status401Unauthorized,
+                Title = "Kimlik Doğrulaması Gerekli",
+                Detail = "Bu API kaynağına erişmek için oturum açmanız gerekmektedir.",
+                Instance = context.Request.Path
+            });
+            return;
+        }
+
+        context.Response.Redirect(context.RedirectUri);
+    };
+
+    options.Events.OnRedirectToAccessDenied = async context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            context.Response.ContentType = "application/problem+json; charset=utf-8";
+            await context.Response.WriteAsJsonAsync(new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Yetki Yetersiz",
+                Detail = "Bu API işlemini gerçekleştirme yetkiniz bulunmamaktadır.",
+                Instance = context.Request.Path
+            });
+            return;
+        }
+
+        context.Response.Redirect(context.RedirectUri);
+    };
+
     // Oturum açıldıktan sonra pasifleştirilen (IsActive = false) veya silinen bir hesabın
-    // mevcut çereziyle işlem yapmaya devam etmesini her kimlik doğrulama isteğinde engelliyoruz.
+    // mevcut çereziyle MVC veya API işlemi yapmaya devam etmesini her istekte engelliyoruz.
     options.Events.OnValidatePrincipal = async context =>
     {
         await SecurityStampValidator.ValidatePrincipalAsync(context);
@@ -105,18 +146,35 @@ builder.Services.Configure<AppointmentSchedulingOptions>(
 
 builder.Services.AddSingleton(TimeProvider.System);
 
-// Ortak kimlik tohumlama, veteriner hesap yönetimi, kaynak sahipliği (IDOR) ve randevu motoru servisleri.
+// Cookie tabanlı JSON API yazma isteklerinde CSRF token'ın standart bir HTTP başlığından
+// (X-CSRF-TOKEN) okunmasını sağlıyoruz; MVC formları gizli form alanını kullanmaya devam eder.
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+});
+
+builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi();
+
+// Ortak uygulama servisleri: MVC, REST API ve gelecekteki MCP katmanları aynı servisleri tüketir.
 builder.Services.AddScoped<IIdentitySeedService, IdentitySeedService>();
 builder.Services.AddScoped<IVeterinarianAccountService, VeterinarianAccountService>();
 builder.Services.AddScoped<IResourceOwnershipService, ResourceOwnershipService>();
 builder.Services.AddScoped<IAppointmentService, AppointmentService>();
+builder.Services.AddScoped<IVeterinarianQueryService, VeterinarianQueryService>();
+builder.Services.AddScoped<IVaccinationQueryService, VaccinationQueryService>();
+builder.Services.AddScoped<IReportService, ReportService>();
 
-// Tüm durum değiştiren MVC isteklerinde (POST/PUT/DELETE) anti-forgery token kontrolünü
-// otomatik uygulayarak unutulabilecek CSRF açıklarını baştan önlüyoruz.
+// Tüm durum değiştiren MVC ve cookie tabanlı API isteklerinde (POST/PUT/DELETE) anti-forgery
+// token kontrolünü otomatik uygulayarak CSRF açıklarını kapatıyoruz.
 builder.Services.AddControllersWithViews(options =>
-{
-    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
-});
+    {
+        options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    })
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
 
 var app = builder.Build();
 
@@ -128,9 +186,40 @@ using (var scope = app.Services.CreateScope())
     await seedService.SeedAsync();
 }
 
+// API isteklerinde beklenmeyen sunucu hatalarının stack trace veya SQL ayrıntısı sızdırmadan
+// standart 500 ProblemDetails olarak dönmesini sağlıyoruz.
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            var feature = context.Features.Get<IExceptionHandlerFeature>();
+            if (feature is not null)
+            {
+                var logger = context.RequestServices.GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("VetConnect.ApiExceptionHandler");
+                logger.LogError(feature.Error, "API isteğinde beklenmeyen hata oluştu: {Path}", context.Request.Path);
+            }
+
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            context.Response.ContentType = "application/problem+json; charset=utf-8";
+            await context.Response.WriteAsJsonAsync(new ProblemDetails
+            {
+                Status = StatusCodes.Status500InternalServerError,
+                Title = "Sunucu Hatası",
+                Detail = "İstek işlenirken beklenmeyen bir hata oluştu.",
+                Instance = context.Request.Path
+            });
+            return;
+        }
+
+        context.Response.Redirect("/Home/Error");
+    });
+});
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
@@ -140,6 +229,12 @@ app.UseRouting();
 // Kimlik doğrulama middleware'i, yetkilendirme middleware'inden mutlaka önce çalışmalıdır.
 app.UseAuthentication();
 app.UseAuthorization();
+
+// .NET 10 OpenAPI şeması güvenlik gereği yalnızca Development ortamında yayınlanır.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
 
 app.MapStaticAssets();
 

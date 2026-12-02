@@ -319,7 +319,51 @@ public sealed class AccountAuthFlowTests : IClassFixture<TestWebApplicationFacto
         var response = await client.GetAsync("/Account/AccessDenied");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        var html = await response.Content.ReadAsStringAsync();
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
         Assert.Contains("Erişim Engellendi", html);
+    }
+
+    [Fact]
+    public async Task DeactivatedAccount_ExistingCookieSession_IsRejectedOnNextRequest()
+    {
+        using var client = CreateNoRedirectClient();
+
+        // 1) Kullanıcı kayıt olup aktif bir oturum çerezi alır.
+        var regGet = await client.GetAsync("/Account/Register");
+        var regToken = TestWebApplicationFactory.ExtractAntiForgeryToken(await regGet.Content.ReadAsStringAsync());
+        var email = $"deactivate_{Guid.NewGuid():N}@vetconnect.local";
+
+        using (var regForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = regToken,
+            ["FullName"] = "Pasiflestirilecek Uye",
+            ["Email"] = email,
+            ["Password"] = "StrongPassword1",
+            ["ConfirmPassword"] = "StrongPassword1"
+        }))
+        {
+            var regPost = await client.PostAsync("/Account/Register", regForm);
+            Assert.Equal(HttpStatusCode.Redirect, regPost.StatusCode);
+        }
+
+        // Oturum aktifken yetkili sayfaya erişilebildiğini doğruluyoruz.
+        var beforeDeactivate = await client.GetAsync("/Appointments");
+        Assert.Equal(HttpStatusCode.OK, beforeDeactivate.StatusCode);
+
+        // 2) Yönetici tarafından hesap veritabanında pasifleştirilir.
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await userManager.FindByEmailAsync(email);
+            Assert.NotNull(user);
+            user.IsActive = false;
+            Assert.True((await userManager.UpdateAsync(user)).Succeeded);
+        }
+
+        // 3) Aynı çerezle yapılan bir sonraki istek OnValidatePrincipal tarafından reddedilip
+        // giriş sayfasına yönlendirilmelidir.
+        var afterDeactivate = await client.GetAsync("/Appointments");
+        Assert.Equal(HttpStatusCode.Redirect, afterDeactivate.StatusCode);
+        Assert.Equal("/Account/Login", afterDeactivate.Headers.Location?.AbsolutePath);
     }
 }

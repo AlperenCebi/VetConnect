@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -45,6 +47,38 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
     options.SlidingExpiration = true;
+
+    // Oturum açıldıktan sonra pasifleştirilen (IsActive = false) veya silinen bir hesabın
+    // mevcut çereziyle işlem yapmaya devam etmesini her kimlik doğrulama isteğinde engelliyoruz.
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        await SecurityStampValidator.ValidatePrincipalAsync(context);
+        if (context.Principal is null)
+        {
+            return;
+        }
+
+        var userId = context.Principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+            return;
+        }
+
+        var dbContext = context.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
+        var isActive = await dbContext.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => (bool?)u.IsActive)
+            .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+
+        if (isActive != true)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+        }
+    };
 });
 
 // Rol tabanlı yetkilendirme politikalarını tek merkezde tanımlıyoruz.
@@ -66,10 +100,16 @@ builder.Services.AddAuthorization(options =>
 builder.Services.Configure<DemoAdminOptions>(
     builder.Configuration.GetSection(DemoAdminOptions.SectionName));
 
-// Ortak kimlik tohumlama, veteriner hesap yönetimi ve kaynak sahipliği (IDOR önleme) servisleri.
+builder.Services.Configure<AppointmentSchedulingOptions>(
+    builder.Configuration.GetSection(AppointmentSchedulingOptions.SectionName));
+
+builder.Services.AddSingleton(TimeProvider.System);
+
+// Ortak kimlik tohumlama, veteriner hesap yönetimi, kaynak sahipliği (IDOR) ve randevu motoru servisleri.
 builder.Services.AddScoped<IIdentitySeedService, IdentitySeedService>();
 builder.Services.AddScoped<IVeterinarianAccountService, VeterinarianAccountService>();
 builder.Services.AddScoped<IResourceOwnershipService, ResourceOwnershipService>();
+builder.Services.AddScoped<IAppointmentService, AppointmentService>();
 
 // Tüm durum değiştiren MVC isteklerinde (POST/PUT/DELETE) anti-forgery token kontrolünü
 // otomatik uygulayarak unutulabilecek CSRF açıklarını baştan önlüyoruz.

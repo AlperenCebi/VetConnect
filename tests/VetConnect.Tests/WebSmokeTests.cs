@@ -2,7 +2,6 @@ using System.Net;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -10,11 +9,11 @@ namespace VetConnect.Tests;
 
 // MVC uygulamasının temiz biçimde ayağa kalktığını, ana sayfanın HTTP 200 döndüğünü
 // ve güvenli çerez ayarlarının etkin olduğunu doğrulayan smoke testlerdir.
-public sealed class WebSmokeTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class WebSmokeTests : IClassFixture<TestWebApplicationFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly TestWebApplicationFactory _factory;
 
-    public WebSmokeTests(WebApplicationFactory<Program> factory)
+    public WebSmokeTests(TestWebApplicationFactory factory)
     {
         _factory = factory;
     }
@@ -33,12 +32,15 @@ public sealed class WebSmokeTests : IClassFixture<WebApplicationFactory<Program>
     }
 
     [Fact]
-    public void ApplicationCookie_UsesHttpOnlyAndSameSiteLax()
+    public void ApplicationCookie_UsesSecureDefaultsAndExplicitAccountPaths()
     {
         var cookieMonitor = _factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>();
         var options = cookieMonitor.Get(IdentityConstants.ApplicationScheme);
 
         Assert.True(options.Cookie.HttpOnly);
         Assert.Equal(SameSiteMode.Lax, options.Cookie.SameSite);
+        Assert.Equal("/Account/Login", options.LoginPath);
+        Assert.Equal("/Account/Logout", options.LogoutPath);
+        Assert.Equal("/Account/AccessDenied", options.AccessDeniedPath);
     }
 }

@@ -1,19 +1,19 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using VetConnect.Web.Models.Entities;
 using VetConnect.Web.Security;
+using VetConnect.Web.Services;
 
 namespace VetConnect.Tests;
 
-// Merkezi rol sabitleri, politika kayıtları ve güvenli demo yapılandırması için temel testlerdir.
-public sealed class SecurityFoundationTests : IClassFixture<WebApplicationFactory<Program>>
+// Merkezi rol sabitleri, politika kayıtları, servis kayıtları ve güvenli demo yapılandırması için temel testlerdir.
+public sealed class SecurityFoundationTests : IClassFixture<TestWebApplicationFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly TestWebApplicationFactory _factory;
 
-    public SecurityFoundationTests(WebApplicationFactory<Program> factory)
+    public SecurityFoundationTests(TestWebApplicationFactory factory)
     {
         _factory = factory;
     }
@@ -44,7 +44,7 @@ public sealed class SecurityFoundationTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public async Task IdentityAndAuthorizationPolicies_AreRegisteredInDiContainer()
+    public async Task IdentityServicesAndAuthorizationPolicies_AreRegisteredInDiContainer()
     {
         using var scope = _factory.Services.CreateScope();
         var userManager = scope.ServiceProvider.GetService<UserManager<ApplicationUser>>();
@@ -53,6 +53,9 @@ public sealed class SecurityFoundationTests : IClassFixture<WebApplicationFactor
 
         Assert.NotNull(userManager);
         Assert.NotNull(roleManager);
+        Assert.NotNull(scope.ServiceProvider.GetService<IIdentitySeedService>());
+        Assert.NotNull(scope.ServiceProvider.GetService<IVeterinarianAccountService>());
+        Assert.NotNull(scope.ServiceProvider.GetService<IResourceOwnershipService>());
 
         Assert.NotNull(await policyProvider.GetPolicyAsync(AppPolicies.RequireAdmin));
         Assert.NotNull(await policyProvider.GetPolicyAsync(AppPolicies.RequireVeterinarian));

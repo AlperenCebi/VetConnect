@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using VetConnect.Web.Data;
 using VetConnect.Web.Models.Entities;
 using VetConnect.Web.Security;
+using VetConnect.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,8 +15,8 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString));
 
-// ASP.NET Core Identity altyapısını güvenli parola ve hesap kilitleme (brute-force koruması)
-// varsayılanlarıyla kuruyoruz. Üyelik akışları bir sonraki görevde tamamlanacaktır.
+// ASP.NET Core Identity altyapısını güçlü parola, Türkçe hata mesajları ve hesap kilitleme
+// (brute-force koruması) kurallarıyla yapılandırıyoruz.
 builder.Services
     .AddIdentity<ApplicationUser, IdentityRole>(options =>
     {
@@ -29,13 +30,17 @@ builder.Services
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         options.Lockout.AllowedForNewUsers = true;
     })
+    .AddErrorDescriber<TurkishIdentityErrorDescriber>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
 
 // Oturum çerezlerinde XSS yoluyla çerez okunmasını engellemek için HttpOnly etkinleştirilir;
-// SameSite=Lax ayarı ise CSRF saldırı yüzeyini azaltır.
+// SameSite=Lax ayarı CSRF riskini azaltır. Giriş, çıkış ve yetkisiz erişim yolları açıkça tanımlanır.
 builder.Services.ConfigureApplicationCookie(options =>
 {
+    options.LoginPath = "/Account/Login";
+    options.LogoutPath = "/Account/Logout";
+    options.AccessDeniedPath = "/Account/AccessDenied";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
@@ -61,6 +66,11 @@ builder.Services.AddAuthorization(options =>
 builder.Services.Configure<DemoAdminOptions>(
     builder.Configuration.GetSection(DemoAdminOptions.SectionName));
 
+// Ortak kimlik tohumlama, veteriner hesap yönetimi ve kaynak sahipliği (IDOR önleme) servisleri.
+builder.Services.AddScoped<IIdentitySeedService, IdentitySeedService>();
+builder.Services.AddScoped<IVeterinarianAccountService, VeterinarianAccountService>();
+builder.Services.AddScoped<IResourceOwnershipService, ResourceOwnershipService>();
+
 // Tüm durum değiştiren MVC isteklerinde (POST/PUT/DELETE) anti-forgery token kontrolünü
 // otomatik uygulayarak unutulabilecek CSRF açıklarını baştan önlüyoruz.
 builder.Services.AddControllersWithViews(options =>
@@ -69,6 +79,14 @@ builder.Services.AddControllersWithViews(options =>
 });
 
 var app = builder.Build();
+
+// Uygulama başlangıcında sistem rollerini ve (yalnızca açıkça etkinleştirilmiş yerel
+// Development ortamında) demo yönetici hesabını idempotent şekilde hazırlıyoruz.
+using (var scope = app.Services.CreateScope())
+{
+    var seedService = scope.ServiceProvider.GetRequiredService<IIdentitySeedService>();
+    await seedService.SeedAsync();
+}
 
 if (!app.Environment.IsDevelopment())
 {

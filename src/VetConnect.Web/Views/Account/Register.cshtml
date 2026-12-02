@@ -1,0 +1,54 @@
+@model VetConnect.Web.ViewModels.Account.RegisterViewModel
+@{
+    ViewData["Title"] = "Kayıt Ol";
+    var returnUrl = ViewData["ReturnUrl"] as string;
+}
+
+@* İstemci tarafı doğrulama (_ValidationScriptsPartial) ile sunucu tarafı validation birlikte çalışır.
+   Form Tag Helper, CSRF koruması için gizli Anti-Forgery Token alanını otomatik olarak ekler. *@
+<div class="row justify-content-center py-4">
+    <div class="col-md-6 col-lg-5">
+        <h1 class="h3 mb-3">Üye Kaydı</h1>
+        <p class="text-muted">Yeni kayıt olan hesaplar otomatik olarak Üye rolü ile oluşturulur.</p>
+
+        <form asp-controller="Account" asp-action="Register" asp-route-returnUrl="@returnUrl" method="post" novalidate>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="mb-3">
+                <label asp-for="FullName" class="form-label"></label>
+                <input asp-for="FullName" class="form-control" autocomplete="name" />
+                <span asp-validation-for="FullName" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" class="form-control" autocomplete="email" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Password" class="form-label"></label>
+                <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                <div class="form-text">En az 8 karakter; büyük harf, küçük harf ve rakam içermelidir.</div>
+                <span asp-validation-for="Password" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="ConfirmPassword" class="form-label"></label>
+                <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">Kayıt Ol</button>
+        </form>
+
+        <div class="mt-3 text-center">
+            <span class="text-muted">Zaten hesabınız var mı?</span>
+            <a asp-controller="Account" asp-action="Login">Giriş Yap</a>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

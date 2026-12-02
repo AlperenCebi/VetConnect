@@ -2,13 +2,13 @@
 
 Bu belge, **Geliştirici A (Backend & Altyapı)** ile **Geliştirici B (Klinik, Hasta Takip & Arayüz)** ekiplerinin ve yardımcı AI ajanlarının birbirini beklemeden, çakışmadan ve aynı mimari kurallara uyarak geliştirme yapabilmesi için hazırlanmış birincil teknik referanstır.
 
-> **Senkronizasyon Kuralı:** Bu belgede yer alan tüm varlıklar, özellik adları, veri tipleri, kısıtlar ve roller `src/VetConnect.Web` içerisindeki mevcut EF Core veri modeli ve ilk migration (`InitialSchema`) ile **birebir uyumludur**. Henüz uygulanmamış planlanan bileşenler her bölümde açıkça **`[Planlanan]`** etiketiyle belirtilmiştir.
+> **Senkronizasyon Kuralı:** Bu belgede yer alan tüm varlıklar, özellik adları, veri tipleri, kısıtlar, roller ve kimlik/yetkilendirme servis sözleşmeleri `src/VetConnect.Web` içerisindeki mevcut kod ve EF Core migration (`InitialSchema`) ile **birebir uyumludur**. Henüz uygulanmamış planlanan bileşenler her bölümde açıkça **`[Planlanan]`** etiketiyle belirtilmiştir.
 
 ---
 
 ## 1. Proje Klasör Yapısı
 
-### Mevcut Yapı (Görev 01 itibarıyla doğrulanmış)
+### Mevcut Yapı (Görev 02 itibarıyla doğrulanmış)
 
 ```text
 VetConnect/
@@ -22,6 +22,7 @@ VetConnect/
 ├── src/
 │   └── VetConnect.Web/
 │       ├── Controllers/
+│       │   ├── AccountController.cs     # Kayıt (yalnızca Üye), giriş, POST çıkış ve AccessDenied
 │       │   └── HomeController.cs        # Geçici ana sayfa ve hata denetleyicisi
 │       ├── Data/
 │       │   ├── ApplicationDbContext.cs  # Identity + VetConnect EF Core DbContext
@@ -34,18 +35,34 @@ VetConnect/
 │       ├── Security/
 │       │   ├── AppRoles.cs              # Merkezi rol sabitleri ve Türkçe etiketler
 │       │   ├── AppPolicies.cs           # Merkezi yetkilendirme politika adları
-│       │   └── DemoAdminOptions.cs      # Demo yönetici yapılandırma modeli
-│       ├── Views/                       # Razor görünümleri (Bootstrap 5)
+│       │   ├── DemoAdminOptions.cs      # Demo yönetici yapılandırma modeli
+│       │   └── TurkishIdentityErrorDescriber.cs # Türkçe Identity doğrulama hataları
+│       ├── Services/
+│       │   ├── ServiceResult.cs         # Ortak servis sonuç/durum kodu modeli
+│       │   ├── IIdentitySeedService.cs  # Başlangıç rol ve yerel demo admin tohumlama sözleşmesi
+│       │   ├── IdentitySeedService.cs
+│       │   ├── IVeterinarianAccountService.cs # Admin-özel veteriner hesabı yönetim sözleşmesi
+│       │   ├── VeterinarianAccountService.cs
+│       │   ├── IResourceOwnershipService.cs   # Merkezi IDOR ve sahiplik kontrol sözleşmesi
+│       │   └── ResourceOwnershipService.cs
+│       ├── ViewModels/
+│       │   └── Account/                 # RegisterViewModel, LoginViewModel
+│       ├── Views/                       # Razor görünümleri (Home, Account, Shared — Bootstrap 5)
 │       ├── wwwroot/                     # Statik varlıklar (CSS, JS, Bootstrap, jQuery)
 │       ├── appsettings.json             # Temel ayarlar (gizli bilgi içermez)
 │       ├── appsettings.Development.json
-│       ├── Program.cs                   # DI, SQLite, Identity, yetkilendirme ve pipeline
+│       ├── Program.cs                   # DI, SQLite, Identity, yetkilendirme, seed ve pipeline
 │       └── VetConnect.Web.csproj
 └── tests/
     └── VetConnect.Tests/
-        ├── DatabaseModelTests.cs        # Migration, ilişki, Restrict, CHECK ve concurrency testleri
-        ├── SecurityFoundationTests.cs   # Rol, politika, Identity DI ve DemoAdmin testleri
-        ├── WebSmokeTests.cs             # HTTP GET / smoke ve güvenli çerez testleri
+        ├── TestWebApplicationFactory.cs         # İzole geçici SQLite tabanlı HTTP test fabrikası
+        ├── DatabaseModelTests.cs                # Migration, ilişki, Restrict, CHECK ve concurrency testleri
+        ├── SecurityFoundationTests.cs           # Rol, politika, Identity DI ve DemoAdmin testleri
+        ├── AccountAuthFlowTests.cs              # Kayıt, rol koruma, giriş, lockout, open redirect, CSRF çıkış
+        ├── IdentitySeedAndDemoAdminTests.cs     # Idempotent seed ve Development/Production demo admin koruması
+        ├── VeterinarianAccountServiceTests.cs   # Admin-özel veteriner hesabı oluşturma/bağlama/pasifleştirme
+        ├── ResourceOwnershipServiceTests.cs     # Üye, Veteriner ve Admin IDOR/sahiplik matrisi testleri
+        ├── WebSmokeTests.cs                     # HTTP GET / smoke ve güvenli çerez testleri
         └── VetConnect.Tests.csproj
 ```
 
@@ -53,10 +70,8 @@ VetConnect/
 
 Gereksiz boş klasör oluşturmama kuralı gereği aşağıdaki klasörler ilgili görev başladığında eklenecektir:
 
-- `src/VetConnect.Web/Services/` — MVC, REST API ve MCP katmanlarının ortak kullanacağı iş mantığı servisleri (Geliştirici A ve B ortak sözleşme ile).
 - `src/VetConnect.Web/DTOs/` — REST API ve MCP giriş/çıkış sözleşmeleri (Geliştirici A).
 - `src/VetConnect.Web/Mcp/` — `ModelContextProtocol.AspNetCore` araçları ve sunucu kaydı (Geliştirici A).
-- `src/VetConnect.Web/ViewModels/` — MVC formları ve ekranları için ViewModel sınıfları (Geliştirici A ve B).
 
 ---
 
@@ -84,14 +99,21 @@ MVC Controllers       REST API       MCP Tools
 2. **İnce Controller / İnce MCP Tool:** MVC Controller'lar, REST API uç noktaları ve MCP araçları doğrudan karmaşık iş kuralı yazmaz; kullanıcı kimliğini (`ClaimsPrincipal` / `userId` / roller) alıp ortak servislere iletir.
 3. **Veritabanı Erişimi:** Basit okuma ve Geliştirici B'nin kendi CRUD modülleri (Klinik, Hizmet, Uzmanlık vb.) `ApplicationDbContext` veya kendi modül servisleri üzerinden çalışabilir; ancak **randevu oluşturma/güncelleme/iptal/onay** işlemleri yalnızca Geliştirici A'nın sağlayacağı ortak `IAppointmentService` `[Planlanan]` üzerinden çağrılacaktır.
 
-### Planlanan Ortak Servis Sözleşmeleri `[Planlanan]`
+### Ortak Servis Sözleşmeleri (Mevcut ve Planlanan)
 
-| Servis Arayüzü | Sorumlu | Amaç |
-|---|---|---|
-| `IAppointmentService` | Geliştirici A | Randevu oluşturma, çakışma/müsaitlik doğrulaması, durum geçişleri, sahiplik ve muayene notu yetkisi |
-| `IResourceOwnershipService` | Geliştirici A | Hayvan, aşı ve randevu kayıtlarında kullanıcı sahipliği (IDOR) kontrolü |
-| `IClinicQueryService` / Klinik servisleri | Geliştirici B | Klinik, çalışma saati, hizmet, veteriner ve müsaitlik yönetimi |
-| `IPetHealthService` | Geliştirici B | Evcil hayvan, aşı geçmişi ve veteriner muayene notu ekran akışları |
+| Servis Arayüzü | Durum | Sorumlu | Amaç |
+|---|---|---|---|
+| `IIdentitySeedService` | **Uygulandı** | Geliştirici A | Uygulama başlangıcında 3 sistem rolünü ve yalnızca Development'ta etkinleştirilen demo admin hesabını idempotent oluşturma |
+| `IVeterinarianAccountService` | **Uygulandı** | Geliştirici A | Yalnızca Admin yetkisiyle veteriner hesabı oluşturma, mevcut kullanıcıyla ilişkilendirme ve geçmişi koruyarak pasifleştirme |
+| `IResourceOwnershipService` | **Uygulandı** | Geliştirici A | Hayvan, aşı, randevu, muayene notu ve veteriner müsaitliği için merkezi sahiplik ve IDOR kontrolü |
+| `IAppointmentService` | `[Planlanan]` | Geliştirici A | Randevu oluşturma, çakışma/müsaitlik doğrulaması ve durum geçişleri |
+| Klinik, Hizmet, Veteriner servisleri | `[Planlanan]` | Geliştirici B | Klinik, çalışma saati, hizmet, veteriner CRUD ve müsaitlik yönetimi (`IVeterinarianAccountService` ve `IResourceOwnershipService` ile entegre) |
+| Hasta ve Sağlık ekranları | `[Planlanan]` | Geliştirici B | Evcil hayvan, aşı geçmişi ve veteriner muayene notu ekran akışları (`IResourceOwnershipService` ile korumalı) |
+
+#### Geliştirici B İçin Servis Kullanım Özeti
+
+- **Veteriner Oluşturma / İlişkilendirme (Admin Paneli):** `Veterinarian` tablosuna doğrudan ham kayıt atmak yerine DI'dan `IVeterinarianAccountService` alınarak `CreateVeterinarianAccountAsync(User, request)`, `LinkExistingUserAsVeterinarianAsync(User, request)` ve `DeactivateVeterinarianAccountAsync(User, veterinarianId)` çağrılmalıdır. Böylece Identity kullanıcısı, `Veterinarian` rolü ve `Veterinarian` tablosu tek transaction içinde tutarlı yönetilir.
+- **Kaynak Sahipliği ve IDOR Kontrolü:** Evcil hayvan, aşı kaydı, muayene notu ve veteriner müsaitliği controller aksiyonlarında DI'dan `IResourceOwnershipService` alınıp ilgili metot (`CanViewPetAsync`, `CanManagePetAsync`, `CanViewVaccinationRecordsAsync`, `CanRecordVaccinationAsync`, `CanEditExaminationNotesAsync`, `CanManageVeterinarianAvailabilityAsync`) kontrol edilmeli, yetkisiz durumda `Forbid()` dönülmelidir.
 
 ---
 
@@ -384,7 +406,7 @@ dotnet user-secrets set "DemoAdmin:Password" "<yerel-demo-parolasi>" --project s
 | Alan | Geliştirici A (`backend`) | Geliştirici B (`clinic`) |
 |---|---|---|
 | **Ortak Altyapı & DB** | `Data/`, `Migrations/`, `Models/Entities/`, `Security/`, `Program.cs` | Salt okunur kullanım; şema ihtiyacı için Geliştirici A'ya talep açar |
-| **Kimlik & Yetkilendirme** | `Controllers/AccountController.cs`, rol/seed servisleri `[Planlanan]` | Arayüz şablonuna giriş/çıkış menü entegrasyonu |
+| **Kimlik & Yetkilendirme** | `Controllers/AccountController.cs`, `IIdentitySeedService`, `IVeterinarianAccountService`, `IResourceOwnershipService` **(Tamamlandı)** | Arayüz şablonuna giriş/çıkış menü tasarımı ve kendi ekranlarında `[Authorize]` + `IResourceOwnershipService` kullanımı |
 | **Klinik & Hizmetler** | — | Klinik, Çalışma Saati, Hizmet/Ücret Controller + View + servisleri |
 | **Veteriner & Müsaitlik** | — | Veteriner, Uzmanlık, Veteriner-Hizmet ve Müsaitlik ekranları |
 | **Hasta & Sağlık** | — | Evcil Hayvan, Aşı Kayıtları ve Muayene Notu ekranları (yetki kurallarına uyarak) |

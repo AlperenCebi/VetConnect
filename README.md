@@ -218,7 +218,7 @@ dotnet test VetConnect.slnx
 
 - [x] Proje deposu oluşturuldu ve başlangıç dokümantasyonu hazırlandı.
 - [x] Ortak ASP.NET Core MVC (.NET 10), Identity temel altyapısı, 12 Entity, EF Core + SQLite şeması, ilk migration ve otomatik testler doğrulandı.
-- [ ] ASP.NET Core Identity üyelik, giriş/çıkış ve rol/seed modülü.
+- [x] ASP.NET Core Identity üyelik (kayıt/giriş/POST çıkış/AccessDenied), idempotent rol/demo-admin tohumlama, Admin-özel veteriner hesabı servisi ve merkezi kaynak sahipliği (IDOR önleme) altyapısı tamamlandı.
 - [ ] Klinik, hizmet, veteriner, evcil hayvan, aşı ve muayene modülleri.
 - [ ] Randevu sistemi ve çakışma kontrolü.
 - [ ] REST API ve MCP sunucusu entegrasyonu.

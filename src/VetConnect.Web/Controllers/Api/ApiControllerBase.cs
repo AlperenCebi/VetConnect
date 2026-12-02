@@ -7,7 +7,6 @@ namespace VetConnect.Web.Controllers.Api;
 // Servis katmanından dönen ServiceResult hata kodlarını tutarlı biçimde
 // RFC 7807 ProblemDetails yanıtlarına dönüştürür.
 [ApiController]
-[Produces("application/json")]
 public abstract class ApiControllerBase : ControllerBase
 {
     protected IActionResult FromServiceFailure(ServiceResult result)

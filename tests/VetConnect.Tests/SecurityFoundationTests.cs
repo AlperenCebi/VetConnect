@@ -57,6 +57,9 @@ public sealed class SecurityFoundationTests : IClassFixture<TestWebApplicationFa
         Assert.NotNull(scope.ServiceProvider.GetService<IVeterinarianAccountService>());
         Assert.NotNull(scope.ServiceProvider.GetService<IResourceOwnershipService>());
         Assert.NotNull(scope.ServiceProvider.GetService<IAppointmentService>());
+        Assert.NotNull(scope.ServiceProvider.GetService<IVeterinarianQueryService>());
+        Assert.NotNull(scope.ServiceProvider.GetService<IVaccinationQueryService>());
+        Assert.NotNull(scope.ServiceProvider.GetService<IReportService>());
 
         Assert.NotNull(await policyProvider.GetPolicyAsync(AppPolicies.RequireAdmin));
         Assert.NotNull(await policyProvider.GetPolicyAsync(AppPolicies.RequireVeterinarian));

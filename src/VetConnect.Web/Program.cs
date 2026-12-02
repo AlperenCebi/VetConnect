@@ -56,14 +56,16 @@ builder.Services.ConfigureApplicationCookie(options =>
         if (context.Request.Path.StartsWithSegments("/api"))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.ContentType = "application/problem+json; charset=utf-8";
-            await context.Response.WriteAsJsonAsync(new ProblemDetails
-            {
-                Status = StatusCodes.Status401Unauthorized,
-                Title = "Kimlik Doğrulaması Gerekli",
-                Detail = "Bu API kaynağına erişmek için oturum açmanız gerekmektedir.",
-                Instance = context.Request.Path
-            });
+            await context.Response.WriteAsJsonAsync(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status401Unauthorized,
+                    Title = "Kimlik Doğrulaması Gerekli",
+                    Detail = "Bu API kaynağına erişmek için oturum açmanız gerekmektedir.",
+                    Instance = context.Request.Path
+                },
+                options: null,
+                contentType: "application/problem+json; charset=utf-8");
             return;
         }
 
@@ -75,14 +77,16 @@ builder.Services.ConfigureApplicationCookie(options =>
         if (context.Request.Path.StartsWithSegments("/api"))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            context.Response.ContentType = "application/problem+json; charset=utf-8";
-            await context.Response.WriteAsJsonAsync(new ProblemDetails
-            {
-                Status = StatusCodes.Status403Forbidden,
-                Title = "Yetki Yetersiz",
-                Detail = "Bu API işlemini gerçekleştirme yetkiniz bulunmamaktadır.",
-                Instance = context.Request.Path
-            });
+            await context.Response.WriteAsJsonAsync(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status403Forbidden,
+                    Title = "Yetki Yetersiz",
+                    Detail = "Bu API işlemini gerçekleştirme yetkiniz bulunmamaktadır.",
+                    Instance = context.Request.Path
+                },
+                options: null,
+                contentType: "application/problem+json; charset=utf-8");
             return;
         }
 
@@ -203,14 +207,16 @@ app.UseExceptionHandler(errorApp =>
             }
 
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-            context.Response.ContentType = "application/problem+json; charset=utf-8";
-            await context.Response.WriteAsJsonAsync(new ProblemDetails
-            {
-                Status = StatusCodes.Status500InternalServerError,
-                Title = "Sunucu Hatası",
-                Detail = "İstek işlenirken beklenmeyen bir hata oluştu.",
-                Instance = context.Request.Path
-            });
+            await context.Response.WriteAsJsonAsync(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status500InternalServerError,
+                    Title = "Sunucu Hatası",
+                    Detail = "İstek işlenirken beklenmeyen bir hata oluştu.",
+                    Instance = context.Request.Path
+                },
+                options: null,
+                contentType: "application/problem+json; charset=utf-8");
             return;
         }
 

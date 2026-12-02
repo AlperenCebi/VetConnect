@@ -41,3 +41,16 @@ public sealed class UpcomingVaccinationDto
 
     public string? AdministeredByVeterinarianName { get; init; }
 }
+
+// MCP asi_takvimi aracı gibi isimle evcil hayvan arayan akışlarda yalnızca
+// oturum açmış kullanıcının yetkili olduğu eşleşmeleri döndüren özet DTO'dur.
+public sealed class AuthorizedPetMatchDto
+{
+    public int Id { get; init; }
+
+    public string Name { get; init; } = string.Empty;
+
+    public string Species { get; init; } = string.Empty;
+
+    public string? Breed { get; init; }
+}

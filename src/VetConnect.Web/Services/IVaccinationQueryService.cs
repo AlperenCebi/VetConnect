@@ -20,4 +20,9 @@ public interface IVaccinationQueryService
         int petId,
         int daysAhead = 30,
         CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<IReadOnlyList<AuthorizedPetMatchDto>>> FindAuthorizedPetsByNameAsync(
+        ClaimsPrincipal actor,
+        string petName,
+        CancellationToken cancellationToken = default);
 }

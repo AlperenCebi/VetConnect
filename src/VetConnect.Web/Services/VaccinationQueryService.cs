@@ -165,6 +165,72 @@ public sealed class VaccinationQueryService : IVaccinationQueryService
         return ServiceResult<IReadOnlyList<UpcomingVaccinationDto>>.Success(items);
     }
 
+    public async Task<ServiceResult<IReadOnlyList<AuthorizedPetMatchDto>>> FindAuthorizedPetsByNameAsync(
+        ClaimsPrincipal actor,
+        string petName,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = _ownershipService.GetCurrentUserId(actor);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return ServiceResult<IReadOnlyList<AuthorizedPetMatchDto>>.Failure(
+                ServiceStatusCode.Unauthorized,
+                "Evcil hayvan aramak için oturum açmanız gerekmektedir.");
+        }
+
+        var userActive = await _dbContext.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => (bool?)u.IsActive)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (userActive != true)
+        {
+            return ServiceResult<IReadOnlyList<AuthorizedPetMatchDto>>.Failure(
+                ServiceStatusCode.Unauthorized,
+                "Kullanıcı hesabınız aktif değildir.");
+        }
+
+        var trimmedName = petName?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmedName))
+        {
+            return ServiceResult<IReadOnlyList<AuthorizedPetMatchDto>>.Failure(
+                ServiceStatusCode.ValidationError,
+                "Geçerli bir evcil hayvan adı girilmelidir.");
+        }
+
+        var isAdmin = actor.IsInRole(VetConnect.Web.Security.AppRoles.Admin);
+        var currentVetId = await _ownershipService.GetCurrentVeterinarianIdAsync(actor, cancellationToken);
+
+        // Üyeler yalnızca kendi hayvanlarını arayabilir; başka bir üyenin hayvan adını tahmin
+        // ederek kayıt varlığını keşfetmesi veya aşı geçmişine ulaşması tamamen engellenir.
+        var petsQuery = _dbContext.Pets.AsNoTracking();
+        if (!isAdmin && !currentVetId.HasValue)
+        {
+            petsQuery = petsQuery.Where(p => p.OwnerId == userId);
+        }
+
+        var authorizedPets = await petsQuery
+            .OrderBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            .Select(p => new AuthorizedPetMatchDto
+            {
+                Id = p.Id,
+                Name = p.Name,
+                Species = p.Species,
+                Breed = p.Breed
+            })
+            .ToListAsync(cancellationToken);
+
+        // SQLite'ta LOWER() yalnızca ASCII harflerde çalıştığı için Türkçe karakterleri
+        // doğru eşleştirmek adına yetkili alt küme üzerinde büyük/küçük harf duyarsız eşleştirme yapıyoruz.
+        var matches = authorizedPets
+            .Where(p => string.Equals(p.Name.Trim(), trimmedName, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        return ServiceResult<IReadOnlyList<AuthorizedPetMatchDto>>.Success(matches);
+    }
+
     private async Task<ServiceResult<T>?> EnsurePetVaccinationAccessAsync<T>(
         ClaimsPrincipal? actor,
         int petId,

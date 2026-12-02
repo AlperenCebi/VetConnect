@@ -5,12 +5,17 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol.AspNetCore;
 using VetConnect.Web.Data;
+using VetConnect.Web.Mcp;
 using VetConnect.Web.Models.Entities;
 using VetConnect.Web.Security;
 using VetConnect.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+static bool IsApiOrMcpPath(PathString path) =>
+    path.StartsWithSegments("/api") || path.StartsWithSegments("/mcp");
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' bulunamadı.");
@@ -53,7 +58,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 
     options.Events.OnRedirectToLogin = async context =>
     {
-        if (context.Request.Path.StartsWithSegments("/api"))
+        if (IsApiOrMcpPath(context.Request.Path))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             await context.Response.WriteAsJsonAsync(
@@ -61,7 +66,7 @@ builder.Services.ConfigureApplicationCookie(options =>
                 {
                     Status = StatusCodes.Status401Unauthorized,
                     Title = "Kimlik Doğrulaması Gerekli",
-                    Detail = "Bu API kaynağına erişmek için oturum açmanız gerekmektedir.",
+                    Detail = "Bu API veya MCP kaynağına erişmek için oturum açmanız gerekmektedir.",
                     Instance = context.Request.Path
                 },
                 options: null,
@@ -74,7 +79,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 
     options.Events.OnRedirectToAccessDenied = async context =>
     {
-        if (context.Request.Path.StartsWithSegments("/api"))
+        if (IsApiOrMcpPath(context.Request.Path))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             await context.Response.WriteAsJsonAsync(
@@ -82,7 +87,7 @@ builder.Services.ConfigureApplicationCookie(options =>
                 {
                     Status = StatusCodes.Status403Forbidden,
                     Title = "Yetki Yetersiz",
-                    Detail = "Bu API işlemini gerçekleştirme yetkiniz bulunmamaktadır.",
+                    Detail = "Bu API veya MCP işlemini gerçekleştirme yetkiniz bulunmamaktadır.",
                     Instance = context.Request.Path
                 },
                 options: null,
@@ -148,7 +153,11 @@ builder.Services.Configure<DemoAdminOptions>(
 builder.Services.Configure<AppointmentSchedulingOptions>(
     builder.Configuration.GetSection(AppointmentSchedulingOptions.SectionName));
 
+builder.Services.Configure<McpOptions>(
+    builder.Configuration.GetSection(McpOptions.SectionName));
+
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
 
 // Cookie tabanlı JSON API yazma isteklerinde CSRF token'ın standart bir HTTP başlığından
 // (X-CSRF-TOKEN) okunmasını sağlıyoruz; MVC formları gizli form alanını kullanmaya devam eder.
@@ -159,6 +168,23 @@ builder.Services.AddAntiforgery(options =>
 
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
+
+// MCP sunucusunu yalnızca güncel Streamable HTTP transportu ve Stateless oturum moduyla
+// yapılandırıyoruz. Stateless mod sayesinde her araç çağrısı kendi HTTP isteğinin
+// doğrulanmış Identity kullanıcısıyla çalışır; MCP session ID asla kimlik yerine geçmez.
+builder.Services
+    .AddMcpServer(options =>
+    {
+        options.ServerInfo = new()
+        {
+            Name = "VetConnect",
+            Version = "1.0.0"
+        };
+    })
+    .WithHttpTransport(httpOptions =>
+    {
+        httpOptions.SessionMode = HttpServerSessionMode.Stateless;
+    });
 
 // Ortak uygulama servisleri: MVC, REST API ve gelecekteki MCP katmanları aynı servisleri tüketir.
 builder.Services.AddScoped<IIdentitySeedService, IdentitySeedService>();
@@ -196,14 +222,14 @@ app.UseExceptionHandler(errorApp =>
 {
     errorApp.Run(async context =>
     {
-        if (context.Request.Path.StartsWithSegments("/api"))
+        if (IsApiOrMcpPath(context.Request.Path))
         {
             var feature = context.Features.Get<IExceptionHandlerFeature>();
             if (feature is not null)
             {
                 var logger = context.RequestServices.GetRequiredService<ILoggerFactory>()
                     .CreateLogger("VetConnect.ApiExceptionHandler");
-                logger.LogError(feature.Error, "API isteğinde beklenmeyen hata oluştu: {Path}", context.Request.Path);
+                logger.LogError(feature.Error, "API/MCP isteğinde beklenmeyen hata oluştu: {Path}", context.Request.Path);
             }
 
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
@@ -232,6 +258,9 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
+// MCP Streamable HTTP güvenliği: çapraz kaynaklı (DNS rebinding / CSRF) Origin isteklerini reddeder.
+app.UseMiddleware<McpOriginValidationMiddleware>();
+
 // Kimlik doğrulama middleware'i, yetkilendirme middleware'inden mutlaka önce çalışmalıdır.
 app.UseAuthentication();
 app.UseAuthorization();
@@ -241,6 +270,9 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+
+// MCP endpoint'i kimlik doğrulaması olmadan asla erişilebilir değildir.
+app.MapMcp("/mcp").RequireAuthorization();
 
 app.MapStaticAssets();
 

@@ -1,0 +1,39 @@
+@model VetConnect.Web.Services.AppointmentDetailsDto
+@using VetConnect.Web.Services
+@{
+    ViewData["Title"] = $"Randevu Sil #{Model.Id}";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <h1 class="h3 text-danger mb-3">Randevu Kaydını Sil</h1>
+
+        <div class="alert alert-warning">
+            Günlük işlemler için <strong>İptal Et</strong> akışı önerilir. Tamamlanmış veya muayene notu içeren
+            randevular tıbbi geçmişin korunması amacıyla fiziksel olarak silinemez.
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Randevu No</dt>
+                    <dd class="col-sm-8">#@Model.Id</dd>
+
+                    <dt class="col-sm-4">Evcil Hayvan</dt>
+                    <dd class="col-sm-8">@Model.PetName (@Model.OwnerName)</dd>
+
+                    <dt class="col-sm-4">Hizmet / Tarih</dt>
+                    <dd class="col-sm-8">@Model.ServiceName — @Model.StartTimeLocal.ToString("dd.MM.yyyy HH:mm")</dd>
+
+                    <dt class="col-sm-4">Durum</dt>
+                    <dd class="col-sm-8">@AppointmentService.GetStatusDisplayName(Model.Status)</dd>
+                </dl>
+            </div>
+        </div>
+
+        <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
+            <button type="submit" class="btn btn-danger">Kalıcı Olarak Sil</button>
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Vazgeç</a>
+        </form>
+    </div>
+</div>

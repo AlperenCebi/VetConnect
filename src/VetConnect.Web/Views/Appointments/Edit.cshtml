@@ -1,0 +1,131 @@
+@model VetConnect.Web.ViewModels.Appointments.EditAppointmentViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Randevu Düzenle";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h1 class="h3 mb-0">Randevu Düzenle — @Model.PetName</h1>
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Detaya Dön</a>
+        </div>
+
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post" novalidate>
+            <input asp-for="Id" type="hidden" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="ServiceId" class="form-label"></label>
+                    <select asp-for="ServiceId" asp-items="Model.Services" class="form-select" id="editServiceSelect">
+                        <option value="">-- Hizmet seçin --</option>
+                    </select>
+                    <span asp-validation-for="ServiceId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Date" class="form-label"></label>
+                    <input asp-for="Date" type="date" class="form-control" id="editDateInput" value="@Model.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                    <span asp-validation-for="Date" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="VeterinarianId" class="form-label"></label>
+                    <select asp-for="VeterinarianId" class="form-select" id="editVetSelect">
+                        <option value="">-- Veteriner seçin --</option>
+                        @foreach (var vet in Model.AvailableVeterinarians)
+                        {
+                            var label = string.IsNullOrWhiteSpace(vet.Title) ? vet.VeterinarianName : $"{vet.Title} {vet.VeterinarianName}";
+                            <option value="@vet.VeterinarianId" selected="@(Model.VeterinarianId == vet.VeterinarianId)">@label</option>
+                        }
+                    </select>
+                    <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="StartTimeLocal" class="form-label"></label>
+                    <input asp-for="StartTimeLocal" class="form-control" id="editSlotInput" placeholder="09:30" />
+                    <div class="form-text">SS:dd formatında girin veya aşağıdaki uygun saat listesinden seçin.</div>
+                    <span asp-validation-for="StartTimeLocal" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12">
+                    <div id="editSlotSuggestions" class="d-flex flex-wrap gap-1"></div>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="OwnerNotes" class="form-label"></label>
+                    <textarea asp-for="OwnerNotes" class="form-control" rows="3"></textarea>
+                    <span asp-validation-for="OwnerNotes" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Değişiklikleri Kaydet</button>
+                <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const $service = $("#editServiceSelect");
+            const $date = $("#editDateInput");
+            const $vet = $("#editVetSelect");
+            const $slotInput = $("#editSlotInput");
+            const $suggestions = $("#editSlotSuggestions");
+            let cachedVets = [];
+
+            function renderSuggestions() {
+                $suggestions.empty();
+                const vetId = parseInt($vet.val(), 10);
+                const vet = cachedVets.find(v => v.veterinarianId === vetId);
+                if (!vet || !vet.slots) return;
+
+                vet.slots.forEach(s => {
+                    const btn = $("<button>", {
+                        type: "button",
+                        class: "btn btn-outline-secondary btn-sm",
+                        text: s.startTimeLocal
+                    }).on("click", function () {
+                        $slotInput.val(s.startTimeLocal);
+                    });
+                    $suggestions.append(btn);
+                });
+            }
+
+            function loadSlots() {
+                const serviceId = $service.val();
+                const dateVal = $date.val();
+                const currentVet = $vet.val();
+                if (!serviceId || !dateVal) return;
+
+                $.getJSON("@Url.Action("AvailableSlots", "Appointments")", { serviceId: serviceId, date: dateVal })
+                    .done(function (data) {
+                        cachedVets = data || [];
+                        $vet.empty().append($("<option>", { value: "", text: "-- Veteriner seçin --" }));
+                        cachedVets.forEach(v => {
+                            const label = v.title ? `${v.title} ${v.veterinarianName}` : v.veterinarianName;
+                            const opt = $("<option>", { value: v.veterinarianId, text: label });
+                            if (currentVet && String(v.veterinarianId) === String(currentVet)) {
+                                opt.prop("selected", true);
+                            }
+                            $vet.append(opt);
+                        });
+                        renderSuggestions();
+                    });
+            }
+
+            $service.on("change", loadSlots);
+            $date.on("change", loadSlots);
+            $vet.on("change", renderSuggestions);
+            if ($service.val() && $date.val()) {
+                loadSlots();
+            }
+        })();
+    </script>
+}

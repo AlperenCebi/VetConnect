@@ -8,7 +8,7 @@ Bu belge, **Geliştirici A (Backend & Altyapı)** ile **Geliştirici B (Klinik, 
 
 ## 1. Proje Klasör Yapısı
 
-### Mevcut Yapı (Görev 02 itibarıyla doğrulanmış)
+### Mevcut Yapı (Görev 03 itibarıyla doğrulanmış)
 
 ```text
 VetConnect/
@@ -23,6 +23,7 @@ VetConnect/
 │   └── VetConnect.Web/
 │       ├── Controllers/
 │       │   ├── AccountController.cs     # Kayıt (yalnızca Üye), giriş, POST çıkış ve AccessDenied
+│       │   ├── AppointmentsController.cs # Randevu CRUD, uygun saat yardımcısı ve durum geçiş ekranları
 │       │   └── HomeController.cs        # Geçici ana sayfa ve hata denetleyicisi
 │       ├── Data/
 │       │   ├── ApplicationDbContext.cs  # Identity + VetConnect EF Core DbContext
@@ -39,6 +40,10 @@ VetConnect/
 │       │   └── TurkishIdentityErrorDescriber.cs # Türkçe Identity doğrulama hataları
 │       ├── Services/
 │       │   ├── ServiceResult.cs         # Ortak servis sonuç/durum kodu modeli
+│       │   ├── AppointmentSchedulingOptions.cs # Saat adımı (15 dk) ve SQLite kilitleme/retry ayarları
+│       │   ├── AppointmentModels.cs     # Randevu sorgu, oluşturma, güncelleme ve detay DTO modelleri
+│       │   ├── IAppointmentService.cs   # MVC, REST API ve MCP ortak randevu servis sözleşmesi
+│       │   ├── AppointmentService.cs    # Çakışma, uygun saat, durum makinesi ve BEGIN IMMEDIATE motoru
 │       │   ├── IIdentitySeedService.cs  # Başlangıç rol ve yerel demo admin tohumlama sözleşmesi
 │       │   ├── IdentitySeedService.cs
 │       │   ├── IVeterinarianAccountService.cs # Admin-özel veteriner hesabı yönetim sözleşmesi
@@ -46,22 +51,26 @@ VetConnect/
 │       │   ├── IResourceOwnershipService.cs   # Merkezi IDOR ve sahiplik kontrol sözleşmesi
 │       │   └── ResourceOwnershipService.cs
 │       ├── ViewModels/
-│       │   └── Account/                 # RegisterViewModel, LoginViewModel
-│       ├── Views/                       # Razor görünümleri (Home, Account, Shared — Bootstrap 5)
+│       │   ├── Account/                 # RegisterViewModel, LoginViewModel
+│       │   └── Appointments/            # Create/Edit/Index/Reason ViewModel sınıfları
+│       ├── Views/                       # Razor görünümleri (Home, Account, Appointments, Shared)
 │       ├── wwwroot/                     # Statik varlıklar (CSS, JS, Bootstrap, jQuery)
 │       ├── appsettings.json             # Temel ayarlar (gizli bilgi içermez)
 │       ├── appsettings.Development.json
-│       ├── Program.cs                   # DI, SQLite, Identity, yetkilendirme, seed ve pipeline
+│       ├── Program.cs                   # DI, SQLite, Identity, aktif oturum koruması, seed ve pipeline
 │       └── VetConnect.Web.csproj
 └── tests/
     └── VetConnect.Tests/
         ├── TestWebApplicationFactory.cs         # İzole geçici SQLite tabanlı HTTP test fabrikası
         ├── DatabaseModelTests.cs                # Migration, ilişki, Restrict, CHECK ve concurrency testleri
         ├── SecurityFoundationTests.cs           # Rol, politika, Identity DI ve DemoAdmin testleri
-        ├── AccountAuthFlowTests.cs              # Kayıt, rol koruma, giriş, lockout, open redirect, CSRF çıkış
+        ├── AccountAuthFlowTests.cs              # Kayıt, rol koruma, giriş, lockout, aktif oturum, CSRF çıkış
         ├── IdentitySeedAndDemoAdminTests.cs     # Idempotent seed ve Development/Production demo admin koruması
         ├── VeterinarianAccountServiceTests.cs   # Admin-özel veteriner hesabı oluşturma/bağlama/pasifleştirme
         ├── ResourceOwnershipServiceTests.cs     # Üye, Veteriner ve Admin IDOR/sahiplik matrisi testleri
+        ├── AppointmentServiceTests.cs           # Randevu kuralları, çakışma, slot hesabı, durum geçişleri ve yetki
+        ├── AppointmentConcurrencyTests.cs       # Ayrı bağlantı/DbContext ile tekrarlı SQLite eş zamanlılık testleri
+        ├── AppointmentMvcFlowTests.cs           # MVC randevu CRUD, sahte fiyat/süre manipülasyonu ve CSRF testleri
         ├── WebSmokeTests.cs                     # HTTP GET / smoke ve güvenli çerez testleri
         └── VetConnect.Tests.csproj
 ```
@@ -97,7 +106,7 @@ MVC Controllers       REST API       MCP Tools
 
 1. **İş Kuralları Tekrarlanmaz:** Randevu çakışma kontrolü, klinik çalışma saati ve veteriner müsaitlik kontrolü, hizmet süresi/ücret snapshot kopyalaması, veri sahipliği kontrolü (IDOR) ve muayene notu yetki kontrolü yalnızca ortak servis katmanında (`Services/`) uygulanacaktır.
 2. **İnce Controller / İnce MCP Tool:** MVC Controller'lar, REST API uç noktaları ve MCP araçları doğrudan karmaşık iş kuralı yazmaz; kullanıcı kimliğini (`ClaimsPrincipal` / `userId` / roller) alıp ortak servislere iletir.
-3. **Veritabanı Erişimi:** Basit okuma ve Geliştirici B'nin kendi CRUD modülleri (Klinik, Hizmet, Uzmanlık vb.) `ApplicationDbContext` veya kendi modül servisleri üzerinden çalışabilir; ancak **randevu oluşturma/güncelleme/iptal/onay** işlemleri yalnızca Geliştirici A'nın sağlayacağı ortak `IAppointmentService` `[Planlanan]` üzerinden çağrılacaktır.
+3. **Veritabanı Erişimi:** Basit okuma ve Geliştirici B'nin kendi CRUD modülleri (Klinik, Hizmet, Uzmanlık vb.) `ApplicationDbContext` veya kendi modül servisleri üzerinden çalışabilir; ancak **randevu oluşturma, uygun saat sorgulama, güncelleme, onay/ret/iptal/tamamlama ve güvenli silme** işlemleri yalnızca ortak `IAppointmentService` üzerinden çağrılacaktır.
 
 ### Ortak Servis Sözleşmeleri (Mevcut ve Planlanan)
 
@@ -106,14 +115,33 @@ MVC Controllers       REST API       MCP Tools
 | `IIdentitySeedService` | **Uygulandı** | Geliştirici A | Uygulama başlangıcında 3 sistem rolünü ve yalnızca Development'ta etkinleştirilen demo admin hesabını idempotent oluşturma |
 | `IVeterinarianAccountService` | **Uygulandı** | Geliştirici A | Yalnızca Admin yetkisiyle veteriner hesabı oluşturma, mevcut kullanıcıyla ilişkilendirme ve geçmişi koruyarak pasifleştirme |
 | `IResourceOwnershipService` | **Uygulandı** | Geliştirici A | Hayvan, aşı, randevu, muayene notu ve veteriner müsaitliği için merkezi sahiplik ve IDOR kontrolü |
-| `IAppointmentService` | `[Planlanan]` | Geliştirici A | Randevu oluşturma, çakışma/müsaitlik doğrulaması ve durum geçişleri |
+| `IAppointmentService` | **Uygulandı** | Geliştirici A | Uygun saat hesaplama, randevu CRUD, çakışma kontrolü, `BEGIN IMMEDIATE` eş zamanlılık kilidi, durum geçişleri ve güvenli silme |
 | Klinik, Hizmet, Veteriner servisleri | `[Planlanan]` | Geliştirici B | Klinik, çalışma saati, hizmet, veteriner CRUD ve müsaitlik yönetimi (`IVeterinarianAccountService` ve `IResourceOwnershipService` ile entegre) |
 | Hasta ve Sağlık ekranları | `[Planlanan]` | Geliştirici B | Evcil hayvan, aşı geçmişi ve veteriner muayene notu ekran akışları (`IResourceOwnershipService` ile korumalı) |
 
-#### Geliştirici B İçin Servis Kullanım Özeti
+#### REST API ve MCP Katmanlarının Tüketeceği Ortak Randevu Metotları
+
+Görev 04 (REST API) ve Görev 05 (MCP) doğrudan aşağıdaki `IAppointmentService` metotlarını çağıracaktır (iş kuralları tekrar yazılmayacaktır):
+- `GetAvailableSlotsAsync(AvailableSlotQuery)`
+- `CreateAppointmentAsync(ClaimsPrincipal, CreateAppointmentRequest)`
+- `GetAppointmentsAsync(ClaimsPrincipal, AppointmentFilter?)`
+- `GetAppointmentByIdAsync(ClaimsPrincipal, int)`
+- `UpdateAppointmentAsync(ClaimsPrincipal, int, UpdateAppointmentRequest)`
+- `ApproveAppointmentAsync(ClaimsPrincipal, int)`
+- `RejectAppointmentAsync(ClaimsPrincipal, int, string?)`
+- `CancelAppointmentAsync(ClaimsPrincipal, int, string?)`
+- `CompleteAppointmentAsync(ClaimsPrincipal, int)`
+- `DeleteAppointmentAsync(ClaimsPrincipal, int)`
+
+#### Geliştirici B İçin Servis ve Muayene Modülü Kullanım Kuralları
 
 - **Veteriner Oluşturma / İlişkilendirme (Admin Paneli):** `Veterinarian` tablosuna doğrudan ham kayıt atmak yerine DI'dan `IVeterinarianAccountService` alınarak `CreateVeterinarianAccountAsync(User, request)`, `LinkExistingUserAsVeterinarianAsync(User, request)` ve `DeactivateVeterinarianAccountAsync(User, veterinarianId)` çağrılmalıdır. Böylece Identity kullanıcısı, `Veterinarian` rolü ve `Veterinarian` tablosu tek transaction içinde tutarlı yönetilir.
 - **Kaynak Sahipliği ve IDOR Kontrolü:** Evcil hayvan, aşı kaydı, muayene notu ve veteriner müsaitliği controller aksiyonlarında DI'dan `IResourceOwnershipService` alınıp ilgili metot (`CanViewPetAsync`, `CanManagePetAsync`, `CanViewVaccinationRecordsAsync`, `CanRecordVaccinationAsync`, `CanEditExaminationNotesAsync`, `CanManageVeterinarianAvailabilityAsync`) kontrol edilmeli, yetkisiz durumda `Forbid()` dönülmelidir.
+- **Muayene Notu Modülü (Geliştirici B):**
+  - `ExaminationNotes`, `Diagnosis` ve `TreatmentPlan` alanları yalnızca `IResourceOwnershipService.CanEditExaminationNotesAsync(User, appointmentId) == true` (atanmış aktif veteriner) koşulu sağlandığında güncellenebilir.
+  - Muayene notu girişi yalnızca `Approved` veya `Completed` durumundaki randevularda yapılmalıdır (`Pending`, `Rejected`, `Cancelled` randevulara klinik not girilmemelidir).
+  - Muayene notu girilmiş veya `Completed` durumuna geçmiş randevular `IAppointmentService.DeleteAppointmentAsync` tarafından fiziksel silmeye karşı otomatik korunur.
+  - Muayene kaydı güncellenirken EF Core'un `Appointment.ConcurrencyStamp` damgası otomatik yenilenir; `DbUpdateConcurrencyException` yakalanıp kullanıcıya çakışma uyarısı gösterilmelidir.
 
 ---
 
@@ -334,27 +362,46 @@ Veritabanı sağlayıcısı **SQLite**, ORM **Entity Framework Core 10** (`10.0.
 | `Completed` | Hayır (geçmiş) | Muayene tamamlandı. Tıbbi kayıt olarak kalıcı biçimde saklanır. |
 | `Cancelled` | Hayır | Hayvan sahibi veya yetkili tarafından iptal edildi. Kaydı silmeden `CancellationReason` ile takip edilir ve slot yeniden açılır. |
 
-### 4.2 Çakışma ve Uygunluk Algoritması `[Planlanan — Görev: Randevu Sistemi]`
+### 4.2 İzinli Durum Geçişleri
 
-Ortak `IAppointmentService` içerisinde şu kontroller sırasıyla ve atomik olarak yürütülecektir:
+| Mevcut Durum | İzinli Hedef Durumlar | Yetkili Roller |
+|---|---|---|
+| `Pending` | `Approved`, `Rejected` | Admin, atanmış aktif Veteriner |
+| `Pending` | `Cancelled` | Admin, hayvan sahibi Üye, atanmış aktif Veteriner |
+| `Approved` | `Completed` | Admin, atanmış aktif Veteriner |
+| `Approved` | `Cancelled` | Admin, hayvan sahibi Üye, atanmış aktif Veteriner |
+| `Rejected`, `Completed`, `Cancelled` | **Yok (Terminal)** | Yeniden etkinleştirme kesin olarak engellenir |
 
-1. **Hizmet Yetkinliği:** Seçilen `Veterinarian`, talep edilen `Service` hizmetini `VeterinarianServices` tablosunda sunuyor olmalıdır (ve her ikisi de `IsActive == true` olmalıdır).
-2. **Bitiş Zamanı Hesabı:** `requestedEndUtc = requestedStartUtc.AddMinutes(service.DurationMinutes)`.
-3. **Klinik Çalışma Saati ve Hekim Müsaitliği:** UTC başlangıç/bitiş değerleri `Clinic.TimeZoneId` saat dilimine çevrilir. İsteğin tek bir takvim günü içinde kalması, o gün kliniğin açık olması (`ClinicWorkingHour.IsClosed == false`, `OpenTime <= localStart` ve `localEnd <= CloseTime`) ve veterinerin aktif bir `VeterinarianAvailability` diliminin içinde yer alması zorunludur.
+### 4.3 Çakışma, Uygun Saat ve Eş Zamanlılık Motoru (Uygulandı)
+
+Ortak [`AppointmentService`](../src/VetConnect.Web/Services/AppointmentService.cs) içerisinde aşağıdaki kurallar atomik olarak uygulanmaktadır:
+
+1. **Güvenilir Sunucu Verisi:** İstemciden gelen ücret, süre, sahip kimliği veya durum değerleri kabul edilmez. Hizmet süresi (`Service.DurationMinutes`) ve ücreti (`Service.Price`) veritabanından okunarak `ServiceDurationMinutesSnapshot` ve `ServicePriceSnapshot` alanlarına yazılır; yeni randevular her zaman `AppointmentStatus.Pending` başlar.
+2. **Hizmet ve Veteriner Uygunluğu:** Aktif evcil hayvan + sahiplik (`IResourceOwnershipService.CanBookAppointmentForPetAsync`), aktif hizmet, aktif klinik, aktif veteriner + aktif kullanıcı hesabı, aynı klinik eşleşmesi ve `VeterinarianServices` yetkinliği doğrulanır.
+3. **Zaman Dilimi, Saat Adımı ve Çalışma Aralığı:**
+   - Tüm randevular UTC (`StartTimeUtc`, `EndTimeUtc`) saklanır; uygunluk ve çalışma saatleri `Clinic.TimeZoneId` (varsayılan `"Europe/Istanbul"`) yerel saatine çevrilerek kontrol edilir.
+   - `GetAvailableSlotsAsync` varsayılan **15 dakikalık başlangıç adımı** (`AppointmentScheduling:SlotStepMinutes`, 5–60 dk arası yapılandırılabilir) ile aday başlangıç saatleri üretir. Bu adım yalnızca takvim ızgarasıdır; her aday için hizmetin **tam süresi** (`Service.DurationMinutes`) klinik çalışma saati (`ClinicWorkingHour`) ve veteriner müsaitliği (`VeterinarianAvailability`) kesişimine sığmalıdır.
+   - Geçmiş tarih ve saatler (`StartTimeUtc <= nowUtc`) reddedilir; uygun saat listesi göstermek tek başına rezervasyon garantisi değildir, kayıt anında tüm kurallar yeniden doğrulanır.
 4. **Zaman Aralığı Çakışma Kuralı:**
 
 ```text
-existing.VeterinarianId == requested.VeterinarianId
-AND existing.Status IN (Pending, Approved)
-AND existing.StartTimeUtc < requested.EndTimeUtc
-AND existing.EndTimeUtc > requested.StartTimeUtc
+existing.Status IN (Pending, Approved)
+AND existing.StartTimeUtc < requestedEndUtc
+AND existing.EndTimeUtc > requestedStartUtc
 ```
 
-Ayrıca aynı evcil hayvan için aynı zaman diliminde çifte aktif randevu (`existing.PetId == requested.PetId`) da engellenecektir.
+- Aynı veteriner (`existing.VeterinarianId == requested.VeterinarianId`) ve aynı evcil hayvan (`existing.PetId == requested.PetId`) için ayrı ayrı uygulanır.
+- Bitişiyle diğerinin başlangıcı aynı olan ardışık randevular (`<` ve `>` karşılaştırması sayesinde) kabul edilir.
+- `Rejected` ve `Cancelled` randevular zaman dilimini serbest bırakır.
+- `UpdateAppointmentAsync` yalnızca `Pending` durumundaki randevularda çalışır ve `excludeAppointmentId` ile randevunun kendisiyle çakışmasını önler.
 
 5. **Eş Zamanlı İstek (Concurrency) Koruması:**
-   - **Randevu Oluşturma Yarışı (TOCTOU):** SQLite üzerinde iki paralel isteğin aynı anda "çakışma yok" okuyup ikisinin de kayıt eklemesini önlemek için çakışma kontrolü + `INSERT` işlemi SQLite `BEGIN IMMEDIATE` (yazma kilidi alan transaction) ve uygulama içi senkronizasyon ile atomik yapılacaktır.
-   - **Randevu Güncelleme Yarışı (Lost Update):** `Appointment.ConcurrencyStamp` (`IsConcurrencyToken`) mevcut altyapıda etkindir; aynı randevuyu eş zamanlı onaylayan/iptal eden iki istekten ikincisi `DbUpdateConcurrencyException` ile güvenle reddedilir.
+   - **Veritabanı Düzeyi Yazma Kilidi (TOCTOU Koruması):** SQLite üzerinde `SqliteConnection.BeginTransaction(IsolationLevel.Serializable, deferred: false)` (= **`BEGIN IMMEDIATE`**) ve `PRAGMA busy_timeout = 5000` kullanılır; EF Core bu transaction'a `UseTransactionAsync` ile bağlanır. Yazma kilidi çakışma `SELECT` sorgusundan önce alındığı için ayrı bağlantı ve ayrı `DbContext` örneklerinden gelen paralel `INSERT` istekleri veritabanı motoru düzeyinde sıraya sokulur ve aynı slot için yalnızca **tek** rezervasyon onaylanır. Geçici `SQLITE_BUSY`/`SQLITE_LOCKED` durumları sınırlı retry (`MaxConcurrencyRetries = 5`) ile yönetilir.
+   - **Güncelleme Çakışması (Lost Update):** `Appointment.ConcurrencyStamp` (`IsConcurrencyToken`) aktif tutulur; `DbUpdateConcurrencyException` yakalanıp kullanıcıya Türkçe `409 Conflict` sonucu döndürülür.
+
+6. **İptal (Cancel) ve Güvenli Silme (Delete) Politikası:**
+   - Günlük operasyonlarda Üye, Veteriner ve Admin **İptal (`CancelAppointmentAsync`)** akışını kullanır; bu işlem denetim izini ve `CancellationReason` bilgisini koruyarak takvim slotunu serbest bırakır.
+   - Fiziksel silme (`DeleteAppointmentAsync`) yalnızca **Admin** rolüne açıktır ve `Status == Completed` olan ya da `ExaminationNotes`, `Diagnosis`, `TreatmentPlan` alanlarından herhangi biri dolu olan tıbbi kayıtlarda kesin olarak engellenir (`409 Conflict`).
 
 ---
 
@@ -410,7 +457,7 @@ dotnet user-secrets set "DemoAdmin:Password" "<yerel-demo-parolasi>" --project s
 | **Klinik & Hizmetler** | — | Klinik, Çalışma Saati, Hizmet/Ücret Controller + View + servisleri |
 | **Veteriner & Müsaitlik** | — | Veteriner, Uzmanlık, Veteriner-Hizmet ve Müsaitlik ekranları |
 | **Hasta & Sağlık** | — | Evcil Hayvan, Aşı Kayıtları ve Muayene Notu ekranları (yetki kurallarına uyarak) |
-| **Randevu & Çakışma** | `IAppointmentService`, Randevu Controller/View akışları `[Planlanan]` | Takvim/arayüz iyileştirmeleri (iş kuralını servis üzerinden çağırır) |
+| **Randevu & Çakışma** | `IAppointmentService`, `AppointmentService`, `AppointmentsController`, `Views/Appointments/` **(Tamamlandı)** | Takvim/arayüz iyileştirmeleri ve muayene notu ekranı (iş kuralını `IAppointmentService` ve `IResourceOwnershipService` üzerinden kullanır) |
 | **REST API & MCP** | `Controllers/Api/`, `DTOs/`, `Mcp/` `[Planlanan]` | — |
 | **Admin Paneli & UI** | — | Admin Paneli, `_Layout.cshtml`, `wwwroot/css`, `wwwroot/js`, Bootstrap 5 tasarım |
 | **Testler** | Mimari, DB, güvenlik, çakışma, API ve MCP testleri | Klinik, hizmet, veteriner, hayvan, aşı ve muayene fonksiyonel testleri |

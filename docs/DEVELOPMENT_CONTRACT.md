@@ -32,8 +32,8 @@ VetConnect/
 │       │   ├── Configurations/          # Fluent API tablo, indeks ve CHECK tanımları
 │       │   └── Migrations/              # EF Core Code First migration dosyaları
 │       ├── Mcp/                         # ModelContextProtocol.AspNetCore (2.4.0) Streamable HTTP MCP katmanı
-│       │   ├── McpOptions.cs            # İzinli Origin yapılandırma modeli (Mcp:AllowedOrigins)
-│       │   ├── McpOriginValidationMiddleware.cs # Çapraz kaynak (DNS rebinding / CSRF) Origin doğrulaması
+│       │   ├── McpOptions.cs            # İzinli Host ve Origin yapılandırma modeli (Mcp:AllowedHosts / AllowedOrigins)
+│       │   ├── McpOriginValidationMiddleware.cs # Host (DNS rebinding) ve Origin (CSRF) doğrulaması
 │       │   ├── McpToolResults.cs        # MCP araçları için tutarlı JSON ve hata zarfı yardımcıları
 │       │   ├── AppointmentMcpTools.cs   # uygun_saatler ve randevu_olustur MCP araçları
 │       │   └── VaccinationMcpTools.cs   # asi_takvimi MCP aracı (sahiplik ve MultipleMatches korumalı)
@@ -80,7 +80,8 @@ VetConnect/
         ├── AppointmentConcurrencyTests.cs       # Ayrı bağlantı/DbContext ile tekrarlı SQLite eş zamanlılık testleri
         ├── AppointmentMvcFlowTests.cs           # MVC randevu CRUD, sahte fiyat/süre manipülasyonu ve CSRF testleri
         ├── RestApiIntegrationTests.cs           # Tüm REST API uçları, DTO güvenliği, LINQ rapor, CSRF ve 401/403/409
-        ├── McpServerIntegrationTests.cs         # Gerçek McpClient protokolü, 401/403/405, 3 MCP aracı, IDOR, MultipleMatches ve katmanlar arası çakışma
+        ├── McpServerIntegrationTests.cs         # Gerçek McpClient protokolü, 401/403/405, Host/DNS rebinding, 3 MCP aracı, IDOR, MultipleMatches ve katmanlar arası çakışma
+        ├── EndToEndCrossLayerIntegrationTests.cs # Kayıt->Giriş->API->MVC->MCP->Çakışma->Veteriner Onayı->İzolasyon->Pasif Hesap 10 adımlı bütünleşik test
         ├── WebSmokeTests.cs                     # HTTP GET / smoke ve güvenli çerez testleri
         └── VetConnect.Tests.csproj
 ```
@@ -442,7 +443,7 @@ AND existing.EndTimeUtc > requestedStartUtc
 - **XSS Koruması:** Razor `@Model.Property` varsayılan HTML kodlaması korunur; kullanıcı girdilerinde `@Html.Raw(...)` kesinlikle kullanılmaz. Oturum çerezleri `HttpOnly = true`, `SameSite = Lax` olarak yapılandırılmıştır.
 - **Sunucu Taraflı Validation:** Data Annotations ve servis katmanı iş kuralı kontrolleri sunucuda zorunlu olarak işletilir.
 - **API DTO Kullanımı (Uygulandı):** Tüm REST API uç noktaları (`Controllers/Api/`) yalnızca `DTOs/` altındaki sınıfları kullanır; `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp`, e-posta/telefon gibi kişisel iletişim verileri ve yetkisiz muayene notları JSON yanıtlarına alınmaz. `/api/` yollarında anonim/yetkisiz erişimler HTML yönlendirme yerine `401`/`403` `ProblemDetails` döndürür; cookie tabanlı yazma uçlarında `X-CSRF-TOKEN` başlığı ile CSRF doğrulaması zorunludur.
-- **MCP Kullanıcı Kimliği Doğrulaması (Uygulandı):** `/mcp` uç noktası `ModelContextProtocol.AspNetCore 2.4.0` ile Stateless Streamable HTTP modunda (`POST /mcp`, kimlik doğrulamalı `GET`/`DELETE` için `405 Allow: POST`) yayınlanır ve `.RequireAuthorization()` ile korunur. Anonim istekler HTML Login yönlendirmesi yerine `401 application/problem+json` döner; `McpOriginValidationMiddleware` izin listesinde (`Mcp:AllowedOrigins`) olmayan çapraz kaynaklı istekleri `403 application/problem+json` ile engeller. Her araç çağrısı `OnValidatePrincipal` (`IsActive` + `SecurityStamp`) doğrulamasından geçen `HttpContext.User` bağlamıyla ortak servisleri (`IAppointmentService`, `IVaccinationQueryService`, `IResourceOwnershipService`) çağırır; istemciden gelen `userId`/fiyat/süre/durum parametreleri dikkate alınmaz. Çok kiracılı uzak üretim kurulumlarında MCP OAuth 2.1 + RFC 9728 geçişi önerilir.
+- **MCP Kullanıcı Kimliği Doğrulaması (Uygulandı):** `/mcp` uç noktası `ModelContextProtocol.AspNetCore 2.4.0` ile Stateless Streamable HTTP modunda (`POST /mcp`, kimlik doğrulamalı `GET`/`DELETE` için `405 Allow: POST`) yayınlanır ve `.RequireAuthorization()` ile korunur. Anonim istekler HTML Login yönlendirmesi yerine `401 application/problem+json` döner; `McpOriginValidationMiddleware` önce `Host` başlığını (loopback veya `Mcp:AllowedHosts` — wildcard `*` kabul edilmez) doğrulayarak DNS rebinding saldırılarını, ardından `Origin` başlığını (`same-origin` veya `Mcp:AllowedOrigins`) doğrulayarak CSRF isteklerini `403 application/problem+json` ile engeller. Her araç çağrısı `OnValidatePrincipal` (`IsActive` + `SecurityStamp`) doğrulamasından geçen `HttpContext.User` bağlamıyla ortak servisleri (`IAppointmentService`, `IVaccinationQueryService`, `IResourceOwnershipService`) çağırır; istemciden gelen `userId`/fiyat/süre/durum parametreleri dikkate alınmaz. Mevcut cookie tabanlı kimlik doğrulaması yerel/ders kapsamı içindir ve tam standart uzak MCP yetkilendirmesi değildir; uzak/çok kiracılı üretim kurulumlarında MCP OAuth 2.1 + RFC 9728 geçişi gereklidir. Ayrıca araç açıklamalarındaki kullanıcı onayı uyarısı ve `ReadOnly = false` annotation'ı MCP istemcisine yönelik danışman (advisory) işarettir; tek başına sunucu tarafı onay mekanizması değildir.
 - **Demo Yönetici Hesabı Güvenliği:** `DemoAdminOptions` varsayılan olarak `Enabled = false` durumundadır. Üretim (`Production`) ortamında kesinlikle etkinleştirilmez. Geliştirme/sunum aşamasında örnek yönetici hesabı gerekiyorsa bilgiler Git'e yazılmadan şu şekilde yerel makinede tanımlanacaktır:
 
 ```bash
@@ -467,6 +468,22 @@ dotnet user-secrets set "DemoAdmin:Password" "<yerel-demo-parolasi>" --project s
 | **REST API & MCP** | `Controllers/Api/`, `DTOs/`, `IVeterinarianQueryService`, `IVaccinationQueryService`, `IReportService`, `Mcp/` **(REST API ve MCP Tamamlandı)** | — |
 | **Admin Paneli & UI** | — | Admin Paneli, `_Layout.cshtml`, `wwwroot/css`, `wwwroot/js`, Bootstrap 5 tasarım |
 | **Testler** | Mimari, DB, güvenlik, çakışma, API ve MCP testleri | Klinik, hizmet, veteriner, hayvan, aşı ve muayene fonksiyonel testleri |
+
+### 6.1 Geliştirici B Entegrasyon Hızlı Rehberi ve Merge Conflict Önleme Kuralları
+
+`clinic` dalının `backend`/`main` ile sorunsuz birleşmesi için aşağıdaki entegrasyon kuralları geçerlidir:
+
+1. **Yüksek Çakışma Riskli Dosyalar:**
+   - **`Program.cs`:** Identity, cookie, `OnValidatePrincipal`, CSRF (`AutoValidateAntiforgeryTokenAttribute`), `McpOriginValidationMiddleware`, `MapMcp("/mcp")` ve API exception handler sıralamasına dokunulmamalıdır. Geliştirici B'nin ekleyeceği yeni scoped servisler doğrudan `builder.Services.AddScoped<IReportService, ReportService>();` satırının hemen altına tek blok hâlinde eklenmelidir.
+   - **`Views/Shared/_Layout.cshtml`:** Yeni Klinik/Admin/Veteriner/Evcil Hayvan menü bağlantıları eklenirken mevcut `Appointments/Index` bağlantısı, `@User.Identity.Name` gösterimi ve **`POST /Account/Logout`** formu (asla `GET` linkine çevrilmeden) korunmalıdır.
+   - **`appsettings.json`:** `DefaultConnection`, `DemoAdmin`, `AppointmentScheduling` ve `Mcp` bölümleri korunmalı; hiçbir parola veya yerel gizli anahtar eklenmemelidir.
+   - **`ApplicationDbContext` ve `Models/Entities/`:** 12 ortak varlık ve `InitialSchema` migration'ı hazırdır; yeni kolon/tablo gerekirse `dotnet ef migrations add` çalıştırmadan önce Geliştirici A ile eşgüdüm kurulmalıdır.
+2. **Modül Bazlı Hazır Ortak Servis Çağrıları:**
+   - **Veteriner Yönetimi (Admin Paneli):** `IVeterinarianAccountService.CreateVeterinarianAccountAsync(User, request)`, `LinkExistingUserAsVeterinarianAsync(User, request)` ve `DeactivateVeterinarianAccountAsync(User, veterinarianId)` kullanılmalıdır (ham `Veterinarians.Add` ile yetim kayıt oluşturulmamalıdır).
+   - **Evcil Hayvan & Aşı Ekranları:** Her aksiyonda `IResourceOwnershipService.CanViewPetAsync`, `CanManagePetAsync`, `CanViewVaccinationRecordsAsync`, `CanRecordVaccinationAsync` doğrulanmalı; salt okunur aşı geçmişi ve yaklaşan aşı listeleri için `IVaccinationQueryService.GetPetVaccinationsAsync` / `GetUpcomingVaccinationsAsync` yeniden kullanılabilir.
+   - **Veteriner Müsaitlik Ekranları:** `IResourceOwnershipService.CanManageVeterinarianAvailabilityAsync(User, veterinarianId)` doğrulanmalıdır.
+   - **Muayene Notları Ekranı:** `IResourceOwnershipService.CanEditExaminationNotesAsync(User, appointmentId)` doğrulanmalı, yalnızca `Approved`/`Completed` durumlarındaki randevularda düzenlemeye izin verilmeli ve `DbUpdateConcurrencyException` yakalanmalıdır.
+   - **Randevu İşlemleri:** Tüm oluşturma/güncelleme/durum geçişi/silme işlemleri yalnızca `IAppointmentService` üzerinden çağrılmalıdır.
 
 ---
 

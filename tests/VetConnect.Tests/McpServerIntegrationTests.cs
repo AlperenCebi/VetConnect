@@ -241,6 +241,50 @@ public sealed class McpServerIntegrationTests : IClassFixture<TestWebApplication
     }
 
     [Fact]
+    public async Task McpEndpoint_BlocksDnsRebindingHostAndNullOriginWith403()
+    {
+        var ctx = await SeedScenarioAsync();
+        using var authedClient = CreateCookieClient();
+        await SignInAsync(authedClient, ctx.MemberAEmail, ctx.Password);
+
+        // 1) DNS rebinding saldırısı simülasyonu: saldırgan alan adı 127.0.0.1'e yönlendirilip
+        // Host == Origin (same-origin) gönderse bile izinli olmayan Host 403 ile engellenmelidir.
+        using (var rebindMsg = new HttpRequestMessage(HttpMethod.Post, "/mcp")
+        {
+            Content = JsonContent.Create(new { jsonrpc = "2.0", id = 10, method = "tools/list" })
+        })
+        {
+            rebindMsg.Headers.Host = "attacker.evil:5279";
+            rebindMsg.Headers.Add("Origin", "http://attacker.evil:5279");
+            var rebindResp = await authedClient.SendAsync(rebindMsg);
+            Assert.Equal(HttpStatusCode.Forbidden, rebindResp.StatusCode);
+            Assert.Contains("problem+json", rebindResp.Content.Headers.ContentType?.MediaType);
+        }
+
+        // 2) Origin başlığı olmasa bile güvenilmeyen Host başlığı 403 ile reddedilmelidir.
+        using (var badHostOnly = new HttpRequestMessage(HttpMethod.Post, "/mcp")
+        {
+            Content = JsonContent.Create(new { jsonrpc = "2.0", id = 11, method = "tools/list" })
+        })
+        {
+            badHostOnly.Headers.Host = "rebind.invalid";
+            var badHostResp = await authedClient.SendAsync(badHostOnly);
+            Assert.Equal(HttpStatusCode.Forbidden, badHostResp.StatusCode);
+        }
+
+        // 3) Korumalı iframe / dosya kökenli 'Origin: null' başlığı da 403 ile reddedilmelidir.
+        using (var nullOriginMsg = new HttpRequestMessage(HttpMethod.Post, "/mcp")
+        {
+            Content = JsonContent.Create(new { jsonrpc = "2.0", id = 12, method = "tools/list" })
+        })
+        {
+            nullOriginMsg.Headers.Add("Origin", "null");
+            var nullOriginResp = await authedClient.SendAsync(nullOriginMsg);
+            Assert.Equal(HttpStatusCode.Forbidden, nullOriginResp.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task McpProtocol_DiscoverySlotsVaccinationIsolationAndAmbiguityHandling()
     {
         var ctx = await SeedScenarioAsync();

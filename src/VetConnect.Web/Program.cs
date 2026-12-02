@@ -53,7 +53,11 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/AccessDenied";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    // Üretim ortamında oturum çerezinin yalnızca HTTPS üzerinden iletilmesini zorunlu kılıyoruz;
+    // Development ortamında yerel HTTP testleri ve MCP Inspector için SameAsRequest korunur.
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
     options.SlidingExpiration = true;
 
     options.Events.OnRedirectToLogin = async context =>
@@ -159,11 +163,24 @@ builder.Services.Configure<McpOptions>(
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 
+// Rol değişikliği veya parola yenileme sonrası eski oturum çerezlerinin hızlıca geçersiz
+// kılınması için SecurityStamp doğrulama aralığını 30 dakika varsayılanından 1 dakikaya indiriyoruz.
+// (IsActive = false kontrolü ise OnValidatePrincipal içinde her istekte anlık uygulanır.)
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    options.ValidationInterval = TimeSpan.FromMinutes(1);
+});
+
 // Cookie tabanlı JSON API yazma isteklerinde CSRF token'ın standart bir HTTP başlığından
 // (X-CSRF-TOKEN) okunmasını sağlıyoruz; MVC formları gizli form alanını kullanmaya devam eder.
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
 });
 
 builder.Services.AddProblemDetails();

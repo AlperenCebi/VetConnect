@@ -330,9 +330,9 @@ flowchart LR
 | **Protokol Uyumluluğu** | `GET /mcp` ve `DELETE /mcp` için kimlik doğrulamalı `405 Method Not Allowed` (`Allow: POST`) |
 | **Kimlik Doğrulama** | ASP.NET Core Identity oturum çerezi (`RequireAuthorization()`), anonim istekte `401 application/problem+json` (HTML Login yönlendirmesi yapılmaz) |
 | **Aktif Hesap Kontrolü** | `OnValidatePrincipal` her MCP çağrısında `SecurityStamp` ve `IsActive` alanını doğrular; pasifleştirilen hesap bir sonraki çağrıda anında `401` alır |
-| **Origin Koruması** | `McpOriginValidationMiddleware` izin listesinde (`Mcp:AllowedOrigins`) olmayan çapraz kaynaklı istekleri `403 application/problem+json` ile reddeder (DNS rebinding / CSRF koruması) |
+| **Host & Origin Koruması** | `McpOriginValidationMiddleware` önce `Host` başlığını (loopback veya `Mcp:AllowedHosts` — wildcard `*` kabul edilmez) doğrulayarak DNS rebinding saldırılarını, ardından `Origin` başlığını (`same-origin` veya `Mcp:AllowedOrigins`) doğrulayarak CSRF isteklerini `403 application/problem+json` ile reddeder |
 
-> **Üretim (Production) Güvenlik Notu:** Ders ve yerel geliştirme ortamında mevcut ASP.NET Core Identity oturum çerezi + Stateless HTTP + Origin doğrulaması ek bir kimlik mimarisi karmaşıklığı olmadan kullanıcı bazlı güvenliği sağlar. Çok kiracılı veya herkese açık uzak üretim (remote MCP) kurulumlarında, MCP Authorization spesifikasyonu doğrultusunda **OAuth 2.1 + Protected Resource Metadata (RFC 9728)** akışına geçilmesi önerilir.
+> **Üretim (Production) ve Yetkilendirme Sınırı Notu:** Ders ve yerel geliştirme ortamında mevcut ASP.NET Core Identity oturum çerezi + Stateless HTTP + Host/Origin doğrulaması ek bir kimlik mimarisi karmaşıklığı olmadan kullanıcı bazlı izolasyon sağlar; ancak bu yöntem **tam standart uzak MCP yetkilendirmesi değildir**. Çok kiracılı veya herkese açık uzak üretim (remote MCP) kurulumlarında, MCP Authorization spesifikasyonu doğrultusunda **OAuth 2.1 + Protected Resource Metadata (RFC 9728)** akışına geçilmesi gereklidir. Ayrıca `randevu_olustur` açıklamasındaki kullanıcı onayı uyarısı ve `readOnlyHint: false` işareti MCP istemcisine yönelik danışman (advisory) bir bilgidir; tek başına zorunlu sunucu onay mekanizması yerine geçmez (sunucu güvenliği kimlik doğrulama, sahiplik ve iş kurallarıyla sağlanır).
 
 ### Tanımlı MCP Araçları
 

@@ -1,0 +1,168 @@
+﻿@model VetConnect.Web.Models.Entities.Clinic
+@using VetConnect.Web.Security
+
+@{
+    ViewData["Title"] = "Klinik Bilgileri";
+
+    // Günleri pazartesiden pazara doğru sıralıyoruz.
+    DayOfWeek[] days =
+    {
+        DayOfWeek.Monday,
+        DayOfWeek.Tuesday,
+        DayOfWeek.Wednesday,
+        DayOfWeek.Thursday,
+        DayOfWeek.Friday,
+        DayOfWeek.Saturday,
+        DayOfWeek.Sunday
+    };
+
+    string[] dayNames =
+    {
+        "Pazar",
+        "Pazartesi",
+        "Salı",
+        "Çarşamba",
+        "Perşembe",
+        "Cuma",
+        "Cumartesi"
+    };
+}
+
+<h1 class="fw-bold mb-2">Klinik Bilgileri</h1>
+
+<p class="text-muted mb-4">
+    Kliniğimiz hakkında bilgiler ve çalışma saatleri.
+</p>
+
+<div class="row g-4">
+
+    <div class="col-lg-6">
+
+        <div class="card shadow-sm h-100">
+            <div class="card-body p-4">
+
+                <h2 class="h4 fw-bold mb-4">
+                    @Model.Name
+                </h2>
+
+                @if (!string.IsNullOrWhiteSpace(Model.Description))
+                {
+                    <p>@Model.Description</p>
+                }
+
+                <hr />
+
+                <h5>Adres</h5>
+                <p>@Model.Address</p>
+
+                <h5>Telefon</h5>
+                <p>@Model.Phone</p>
+
+                @if (!string.IsNullOrWhiteSpace(Model.Email))
+                {
+                    <h5>E-posta</h5>
+                    <p>@Model.Email</p>
+                }
+
+                @if (User.IsInRole(AppRoles.Admin))
+                {
+                    <a asp-action="Edit"
+                       class="btn btn-primary">
+                        Klinik Bilgilerini Düzenle
+                    </a>
+                }
+
+            </div>
+        </div>
+
+    </div>
+
+    <div class="col-lg-6">
+
+        <div class="card shadow-sm h-100">
+            <div class="card-body p-4">
+
+                <h2 class="h4 fw-bold mb-4">
+                    Çalışma Saatleri
+                </h2>
+
+                <div class="table-responsive">
+
+                    <table class="table table-striped">
+
+                        <thead>
+                            <tr>
+                                <th>Gün</th>
+                                <th>Çalışma Saatleri</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var day in days)
+                            {
+                                var hours = Model.WorkingHours
+                                    .FirstOrDefault(h => h.DayOfWeek == day);
+
+                                <tr>
+
+                                    <td>@dayNames[(int)day]</td>
+
+                                    <td>
+
+                                        @if (hours == null)
+                                        {
+                                            <span class="text-muted">
+                                                Belirtilmedi
+                                            </span>
+                                        }
+                                        else if (hours.IsClosed)
+                                        {
+                                            <span class="text-danger">
+                                                Kapalı
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span>
+                                                @(hours.OpenTime?.ToString("HH:mm"))
+                                                -
+                                                @(hours.CloseTime?.ToString("HH:mm"))
+                                            </span>
+                                        }
+
+                                    </td>
+
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                @if (User.IsInRole(AppRoles.Admin))
+                {
+                    <a asp-action="WorkingHours"
+                       class="btn btn-primary">
+                        Çalışma Saatlerini Düzenle
+                    </a>
+                }
+
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<div class="mt-4">
+
+    <a asp-controller="Home"
+       asp-action="Index"
+       class="btn btn-outline-secondary">
+        Ana Sayfaya Dön
+    </a>
+
+</div>

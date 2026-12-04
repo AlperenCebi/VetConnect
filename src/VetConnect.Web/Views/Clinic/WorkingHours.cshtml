@@ -1,0 +1,215 @@
+﻿@model VetConnect.Web.ViewModels.Clinic.ClinicWorkingHoursEditViewModel
+
+@{
+    ViewData["Title"] = "Çalışma Saatlerini Düzenle";
+
+    string[] dayNames =
+    {
+        "Pazar",
+        "Pazartesi",
+        "Salı",
+        "Çarşamba",
+        "Perşembe",
+        "Cuma",
+        "Cumartesi"
+    };
+}
+
+<h1 class="fw-bold mb-2">
+    Çalışma Saatlerini Düzenle
+</h1>
+
+<p class="text-muted mb-4">
+    Kliniğin haftalık açılış ve kapanış saatlerini belirleyebilirsiniz.
+</p>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success">
+        @TempData["SuccessMessage"]
+    </div>
+}
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <form asp-action="WorkingHours" method="post"
+              id="workingHoursForm">
+
+            <div asp-validation-summary="All"
+                 class="text-danger mb-3">
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table table-striped align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Gün</th>
+                            <th>Açılış Saati</th>
+                            <th>Kapanış Saati</th>
+                            <th>Kapalı</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @for (int i = 0; i < Model.WorkingHours.Count; i++)
+                        {
+                            <tr class="working-hour-row">
+
+                                <td>
+                                    <input asp-for="WorkingHours[i].DayOfWeek"
+                                           type="hidden" />
+
+                                    @if (Enum.IsDefined(Model.WorkingHours[i].DayOfWeek))
+                                    {
+                                        @dayNames[(int)Model.WorkingHours[i].DayOfWeek]
+                                    }
+                                    else
+                                    {
+                                        <span>Geçersiz gün</span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <input asp-for="WorkingHours[i].OpenTime"
+                                           asp-format="{0:HH:mm}"
+                                           type="time"
+                                           class="form-control open-time"
+                                           aria-label="Açılış saati" />
+
+                                    <span asp-validation-for="WorkingHours[i].OpenTime"
+                                          class="text-danger">
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <input asp-for="WorkingHours[i].CloseTime"
+                                           asp-format="{0:HH:mm}"
+                                           type="time"
+                                           class="form-control close-time"
+                                           aria-label="Kapanış saati" />
+
+                                    <span asp-validation-for="WorkingHours[i].CloseTime"
+                                          class="text-danger">
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <input asp-for="WorkingHours[i].IsClosed"
+                                           class="form-check-input closed-checkbox"
+                                           aria-label="Klinik kapalı" />
+                                </td>
+
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                Çalışma Saatlerini Kaydet
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>
+
+@section Scripts {
+
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+
+        const form = document.getElementById("workingHoursForm");
+
+        const rows = document.querySelectorAll(".working-hour-row");
+
+        function validateRow(row) {
+
+            const checkbox = row.querySelector(".closed-checkbox");
+            const openTime = row.querySelector(".open-time");
+            const closeTime = row.querySelector(".close-time");
+
+            openTime.setCustomValidity("");
+            closeTime.setCustomValidity("");
+
+            // Klinik kapalıysa saat alanlarını devre dışı bırakıyoruz.
+            if (checkbox.checked) {
+
+                openTime.disabled = true;
+                closeTime.disabled = true;
+
+                openTime.required = false;
+                closeTime.required = false;
+
+            } else {
+
+                openTime.disabled = false;
+                closeTime.disabled = false;
+
+                openTime.required = true;
+                closeTime.required = true;
+
+                if (openTime.value === "") {
+                    openTime.setCustomValidity(
+                        "Açılış saati zorunludur.");
+                }
+
+                if (closeTime.value === "") {
+                    closeTime.setCustomValidity(
+                        "Kapanış saati zorunludur.");
+                }
+
+                if (openTime.value !== "" &&
+                    closeTime.value !== "" &&
+                    openTime.valueAsNumber >= closeTime.valueAsNumber) {
+
+                    closeTime.setCustomValidity(
+                        "Kapanış saati açılış saatinden sonra olmalıdır.");
+                }
+            }
+        }
+
+        rows.forEach(function (row) {
+
+            validateRow(row);
+
+            row.addEventListener("change", function () {
+                validateRow(row);
+            });
+
+            row.addEventListener("input", function () {
+                validateRow(row);
+            });
+
+        });
+
+        form.addEventListener("submit", function (event) {
+
+            rows.forEach(function (row) {
+                validateRow(row);
+            });
+
+            if (!form.checkValidity()) {
+                event.preventDefault();
+                form.reportValidity();
+            }
+
+        }, true);
+
+    </script>
+}

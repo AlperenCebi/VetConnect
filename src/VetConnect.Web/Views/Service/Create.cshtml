@@ -1,0 +1,117 @@
+﻿@model VetConnect.Web.ViewModels.Service.ServiceFormViewModel
+
+@{
+    ViewData["Title"] = "Yeni Hizmet Ekle";
+}
+
+<h1 class="fw-bold mb-2">Yeni Hizmet Ekle</h1>
+
+<p class="text-muted mb-4">
+    Kliniğin sunduğu hizmetlere yeni bir hizmet ekleyebilirsiniz.
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <form asp-action="Create" method="post">
+
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger mb-3">
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="Name"
+                       class="form-label"></label>
+
+                <input asp-for="Name"
+                       class="form-control"
+                       placeholder="Örn: Genel Muayene" />
+
+                <span asp-validation-for="Name"
+                      class="text-danger"></span>
+
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="Description"
+                       class="form-label"></label>
+
+                <textarea asp-for="Description"
+                          class="form-control"
+                          rows="4"
+                          placeholder="Hizmet hakkında açıklama yazınız.">
+                </textarea>
+
+                <span asp-validation-for="Description"
+                      class="text-danger"></span>
+
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="DurationMinutes"
+                       class="form-label"></label>
+
+                <input asp-for="DurationMinutes"
+                       class="form-control"
+                       type="number"
+                       min="5"
+                       max="480"
+                       step="1"
+                       placeholder="Örn: 30" />
+
+                <span asp-validation-for="DurationMinutes"
+                      class="text-danger"></span>
+
+                <div class="form-text">
+                    Hizmet süresi 5 ile 480 dakika arasında olmalıdır.
+                </div>
+
+            </div>
+
+            <div class="mb-4">
+
+                <label asp-for="Price"
+                       class="form-label"></label>
+
+                <div class="input-group">
+
+                    <input asp-for="Price"
+                           class="form-control"
+                           type="number"
+                           min="0"
+                           max="1000000"
+                           step="0.01"
+                           placeholder="Örn: 500" />
+
+                    <span class="input-group-text">TL</span>
+
+                </div>
+
+                <span asp-validation-for="Price"
+                      class="text-danger"></span>
+
+            </div>
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Hizmeti Kaydet
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

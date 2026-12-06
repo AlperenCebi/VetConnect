@@ -53,6 +53,11 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         // böylece Program.cs içindeki başlangıç DbContext ve DemoAdmin yapılandırması
         // mutlaka bu testin geçici veritabanını ve ayarlarını kullanır.
         builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
+        builder.UseSetting("ClinicSeed:Enabled", "false");
+        builder.UseSetting("DemoAdmin:Enabled", "false");
+        builder.UseSetting("DemoAdmin:Email", "");
+        builder.UseSetting("DemoAdmin:Password", "");
+        builder.UseSetting("DemoAdmin:FullName", "");
         foreach (var pair in _extraConfig)
         {
             builder.UseSetting(pair.Key, pair.Value);
@@ -62,7 +67,12 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         {
             var settings = new Dictionary<string, string?>
             {
-                ["ConnectionStrings:DefaultConnection"] = ConnectionString
+                ["ConnectionStrings:DefaultConnection"] = ConnectionString,
+                ["ClinicSeed:Enabled"] = "false",
+                ["DemoAdmin:Enabled"] = "false",
+                ["DemoAdmin:Email"] = "",
+                ["DemoAdmin:Password"] = "",
+                ["DemoAdmin:FullName"] = ""
             };
 
             foreach (var pair in _extraConfig)

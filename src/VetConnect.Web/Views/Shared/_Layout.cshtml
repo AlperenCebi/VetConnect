@@ -1,3 +1,6 @@
+@using Microsoft.AspNetCore.Identity
+@using VetConnect.Web.Models.Entities
+@inject UserManager<ApplicationUser> UserManager
 
 <!DOCTYPE html>
 <html lang="tr">
@@ -17,7 +20,7 @@
 <body class="d-flex flex-column min-vh-100">
 
     <header>
-        <nav class="navbar navbar-expand-md navbar-dark vet-navbar">
+        <nav class="navbar navbar-expand-lg navbar-dark vet-navbar">
             <div class="container">
 
                 <a class="navbar-brand fw-bold"
@@ -48,10 +51,29 @@
                                 Ana Sayfa
                             </a>
                         </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link"
+                               asp-area=""
+                               asp-controller="Clinic"
+                               asp-action="Index">
+                                Klinik
+                            </a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link"
+                               asp-area=""
+                               asp-controller="Service"
+                               asp-action="Index">
+                                Hizmetler
+                            </a>
+                        </li>
+
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Appointments" asp-action="Index">Randevular</a>
+                                <a class="nav-link" asp-area="" asp-controller="Appointments" asp-action="Index">Randevular</a>
                             </li>
                         }
                     </ul>
@@ -59,19 +81,25 @@
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
-                                <span class="navbar-text small text-muted">@User.Identity.Name</span>
+                                @{
+                                    var currentUser = await UserManager.GetUserAsync(User);
+                                }
+
+                                <span class="navbar-text small text-white">
+                                    @(currentUser?.FullName ?? "Kullanıcı")
+                                </span>
                             </li>
                             <li class="nav-item">
                                 @* Çıkış işlemi CSRF saldırılarına karşı mutlaka POST ve Anti-Forgery Token ile yapılır. *@
                                 <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-outline-secondary btn-sm">Çıkış Yap</button>
+                                    <button type="submit" class="btn btn-outline-light btn-sm">Çıkış Yap</button>
                                 </form>
                             </li>
                         }
                         else
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Account" asp-action="Login">Giriş Yap</a>
+                                <a class="nav-link" asp-controller="Account" asp-action="Login">Giriş Yap</a>
                             </li>
                             <li class="nav-item">
                                 <a class="btn btn-primary btn-sm" asp-controller="Account" asp-action="Register">Kayıt Ol</a>

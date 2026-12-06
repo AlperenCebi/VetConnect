@@ -4,6 +4,13 @@
 @{
     ViewData["Title"] = "Klinik Bilgileri";
 
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success" role="status">
+            @TempData["SuccessMessage"]
+        </div>
+    }
+
     // Günleri pazartesiden pazara doğru sıralıyoruz.
     DayOfWeek[] days =
     {

@@ -296,7 +296,8 @@ public sealed class AccountAuthFlowTests : IClassFixture<TestWebApplicationFacto
         // Ana sayfadaki çıkış formundan geçerli token alıp çıkış yapıyoruz.
         var homeResp = await client.GetAsync("/");
         var homeHtml = await homeResp.Content.ReadAsStringAsync();
-        Assert.Contains(email, homeHtml);
+        Assert.Contains("Cikis Testi", homeHtml);
+        Assert.DoesNotContain(email, homeHtml);
         var logoutToken = TestWebApplicationFactory.ExtractAntiForgeryToken(homeHtml);
 
         using var logoutForm = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -309,7 +310,18 @@ public sealed class AccountAuthFlowTests : IClassFixture<TestWebApplicationFacto
         Assert.Equal("/", logoutResp.Headers.Location?.OriginalString);
 
         var homeAfterLogout = await (await client.GetAsync("/")).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("Cikis Testi", homeAfterLogout);
         Assert.DoesNotContain(email, homeAfterLogout);
+
+        var protectedPage = await client.GetAsync("/Appointments");
+
+        Assert.Equal(
+            HttpStatusCode.Redirect,
+            protectedPage.StatusCode);
+
+        Assert.Equal(
+            "/Account/Login",
+            protectedPage.Headers.Location?.AbsolutePath);
     }
 
     [Fact]

@@ -83,7 +83,7 @@ public class ClinicController : Controller
         TempData["SuccessMessage"] =
             "Klinik bilgileri başarıyla güncellendi.";
 
-        return RedirectToAction(nameof(Edit));
+        return RedirectToAction(nameof(Index));
     }
 
     // Haftalık çalışma saatleri sayfasını açar.
@@ -131,6 +131,6 @@ public class ClinicController : Controller
         TempData["SuccessMessage"] =
             "Çalışma saatleri başarıyla güncellendi.";
 
-        return RedirectToAction(nameof(WorkingHours));
+        return RedirectToAction(nameof(Index));
     }
 }

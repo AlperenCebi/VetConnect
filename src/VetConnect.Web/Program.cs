@@ -213,6 +213,11 @@ builder.Services.AddScoped<IAppointmentService, AppointmentService>();
 builder.Services.AddScoped<IVeterinarianQueryService, VeterinarianQueryService>();
 builder.Services.AddScoped<IVaccinationQueryService, VaccinationQueryService>();
 builder.Services.AddScoped<IReportService, ReportService>();
+// Klinik, hizmet ve uzmanlık yönetimi servisleri
+builder.Services.AddScoped<ClinicService>();
+builder.Services.AddScoped<ServiceManagementService>();
+builder.Services.AddScoped<SpecialtyManagementService>();
+builder.Services.AddScoped<ClinicSeedService>();
 
 // Tüm durum değiştiren MVC ve cookie tabanlı API isteklerinde (POST/PUT/DELETE) anti-forgery
 // token kontrolünü otomatik uygulayarak CSRF açıklarını kapatıyoruz.
@@ -227,13 +232,24 @@ builder.Services.AddControllersWithViews(options =>
 
 var app = builder.Build();
 
-// Uygulama başlangıcında sistem rollerini ve (yalnızca açıkça etkinleştirilmiş yerel
-// Development ortamında) demo yönetici hesabını idempotent şekilde hazırlıyoruz.
+
 using (var scope = app.Services.CreateScope())
 {
-    var seedService = scope.ServiceProvider.GetRequiredService<IIdentitySeedService>();
+    var seedService = scope.ServiceProvider
+        .GetRequiredService<IIdentitySeedService>();
+
     await seedService.SeedAsync();
+
+    // Başlangıç klinik kaydını ve çalışma saatlerini oluşturuyoruz.
+    if (app.Configuration.GetValue<bool>("ClinicSeed:Enabled", true))
+    {
+        var clinicSeedService = scope.ServiceProvider
+            .GetRequiredService<ClinicSeedService>();
+
+        clinicSeedService.Seed();
+    }
 }
+
 
 // API isteklerinde beklenmeyen sunucu hatalarının stack trace veya SQL ayrıntısı sızdırmadan
 // standart 500 ProblemDetails olarak dönmesini sağlıyoruz.

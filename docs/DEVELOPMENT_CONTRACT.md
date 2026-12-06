@@ -471,19 +471,46 @@ dotnet user-secrets set "DemoAdmin:Password" "<yerel-demo-parolasi>" --project s
 
 ### 6.1 Geliştirici B Entegrasyon Hızlı Rehberi ve Merge Conflict Önleme Kuralları
 
-`clinic` dalının `backend`/`main` ile sorunsuz birleşmesi için aşağıdaki entegrasyon kuralları geçerlidir:
+`clinic` dalının güncel `main` ile sorunsuz birleşmesi için aşağıdaki entegrasyon kuralları geçerlidir:
 
-1. **Yüksek Çakışma Riskli Dosyalar:**
-   - **`Program.cs`:** Identity, cookie, `OnValidatePrincipal`, CSRF (`AutoValidateAntiforgeryTokenAttribute`), `McpOriginValidationMiddleware`, `MapMcp("/mcp")` ve API exception handler sıralamasına dokunulmamalıdır. Geliştirici B'nin ekleyeceği yeni scoped servisler doğrudan `builder.Services.AddScoped<IReportService, ReportService>();` satırının hemen altına tek blok hâlinde eklenmelidir.
-   - **`Views/Shared/_Layout.cshtml`:** Yeni Klinik/Admin/Veteriner/Evcil Hayvan menü bağlantıları eklenirken mevcut `Appointments/Index` bağlantısı, `@User.Identity.Name` gösterimi ve **`POST /Account/Logout`** formu (asla `GET` linkine çevrilmeden) korunmalıdır.
-   - **`appsettings.json`:** `DefaultConnection`, `DemoAdmin`, `AppointmentScheduling` ve `Mcp` bölümleri korunmalı; hiçbir parola veya yerel gizli anahtar eklenmemelidir.
-   - **`ApplicationDbContext` ve `Models/Entities/`:** 12 ortak varlık ve `InitialSchema` migration'ı hazırdır; yeni kolon/tablo gerekirse `dotnet ef migrations add` çalıştırmadan önce Geliştirici A ile eşgüdüm kurulmalıdır.
-2. **Modül Bazlı Hazır Ortak Servis Çağrıları:**
+1. **`ClinicService` ve Yeni Modül Servisleri İçin DI Kaydı (`Program.cs`):**
+   - Identity, cookie, `OnValidatePrincipal`, CSRF (`AutoValidateAntiforgeryTokenAttribute`), `McpOriginValidationMiddleware`, `UseAuthentication`/`UseAuthorization` ve `MapMcp("/mcp")` sıralamasına dokunulmamalıdır.
+   - Geliştirici B'nin `ClinicService`, `ServiceManagementService` ve sonraki modül servisleri `Program.cs` içinde `builder.Services.AddScoped<IReportService, ReportService>();` satırının hemen altına tek blok hâlinde eklenmelidir:
+     ```csharp
+     // Geliştirici B — Klinik, Hizmet ve Hasta Takip servisleri
+     builder.Services.AddScoped<ClinicService>();
+     builder.Services.AddScoped<ServiceManagementService>();
+     ```
+2. **Başlangıç Klinik Kaydının İdempotent Oluşturulması (Geliştirici B Sorumluluğu):**
+   - `ClinicService` ekranlarının boş veritabanında çalışabilmesi için başlangıç `Clinic` ve haftalık 7 `ClinicWorkingHour` kaydının idempotent tohumlanması Geliştirici B'nin sorumluluğundadır.
+   - Uygulama açılışında (ör. `IdentitySeedService.SeedAsync()` çağrısından hemen sonra) yalnızca `Clinics` tablosunda kayıt yoksa (`!await dbContext.Clinics.AnyAsync()`) ekleme yapılmalı, mevcut kayıtlar asla silinmemeli veya üzerine yazılmamalı, tablo/şema henüz yoksa hata fırlatılmamalıdır.
+3. **Demo Yönetici Hesabı ve Kullanıcı Giriş Sistemi:**
+   - **Yerel Demo Admin (Yalnızca Development — Git'e yazılmaz):** Bölüm 5.3'teki `dotnet user-secrets` komutlarıyla `DemoAdmin:Enabled=true`, `DemoAdmin:Email`, `DemoAdmin:Password` tanımlanır; `Production` ortamında kesin olarak devre dışıdır.
+   - **Kimlik Uç Noktaları:** Kayıt `GET/POST /Account/Register` (daima `Member` rolü), giriş `GET/POST /Account/Login`, yetkisiz `GET /Account/AccessDenied` (`403`) ve çıkış **`POST /Account/Logout`** (CSRF korumalı form; asla `GET` linki yapılmaz).
+   - **Yetkilendirme Politikaları:** Controller/Action üzerinde ham metin yerine `AppRoles` ve `AppPolicies` sabitleri kullanılmalıdır (`[Authorize(Policy = AppPolicies.RequireAdmin)]`, `AppPolicies.RequireVeterinarian`, `AppPolicies.RequireMember`, `AppPolicies.RequireClinicStaff`).
+4. **Yüksek Çakışma Riskli Dosyalar:**
+   - **`Views/Shared/_Layout.cshtml`:** Yeni Klinik/Hizmet/Admin/Veteriner/Evcil Hayvan menü bağlantıları ve responsive tasarım korunurken `Appointments/Index` bağlantısı, `@User.Identity.Name` gösterimi, `Login`/`Register` bağlantıları ve **`POST /Account/Logout`** formu mutlaka korunmalıdır.
+   - **`appsettings.json`:** `DefaultConnection`, `DemoAdmin`, `AppointmentScheduling` ve `Mcp` bölümleri korunmalı; hiçbir parola veya gizli anahtar eklenmemelidir.
+   - **`ApplicationDbContext` ve `Models/Entities/`:** 12 ortak varlık ve `InitialSchema` hazırdır; yeni kolon/tablo gerekirse `dotnet ef migrations add` çalıştırmadan önce Geliştirici A ile eşgüdüm kurulmalıdır.
+5. **Modül Bazlı Hazır Ortak Servis Çağrıları:**
    - **Veteriner Yönetimi (Admin Paneli):** `IVeterinarianAccountService.CreateVeterinarianAccountAsync(User, request)`, `LinkExistingUserAsVeterinarianAsync(User, request)` ve `DeactivateVeterinarianAccountAsync(User, veterinarianId)` kullanılmalıdır (ham `Veterinarians.Add` ile yetim kayıt oluşturulmamalıdır).
    - **Evcil Hayvan & Aşı Ekranları:** Her aksiyonda `IResourceOwnershipService.CanViewPetAsync`, `CanManagePetAsync`, `CanViewVaccinationRecordsAsync`, `CanRecordVaccinationAsync` doğrulanmalı; salt okunur aşı geçmişi ve yaklaşan aşı listeleri için `IVaccinationQueryService.GetPetVaccinationsAsync` / `GetUpcomingVaccinationsAsync` yeniden kullanılabilir.
    - **Veteriner Müsaitlik Ekranları:** `IResourceOwnershipService.CanManageVeterinarianAvailabilityAsync(User, veterinarianId)` doğrulanmalıdır.
    - **Muayene Notları Ekranı:** `IResourceOwnershipService.CanEditExaminationNotesAsync(User, appointmentId)` doğrulanmalı, yalnızca `Approved`/`Completed` durumlarındaki randevularda düzenlemeye izin verilmeli ve `DbUpdateConcurrencyException` yakalanmalıdır.
    - **Randevu İşlemleri:** Tüm oluşturma/güncelleme/durum geçişi/silme işlemleri yalnızca `IAppointmentService` üzerinden çağrılmalıdır.
+6. **Güncel `main` Dalının `clinic` Dalına Güvenli Birleştirilmesi:**
+   ```bash
+   git fetch origin
+   git checkout clinic
+   git pull --ff-only origin clinic
+   git merge origin/main
+   # Çakışma yalnızca Views/Shared/_Layout.cshtml dosyasında çıkarsa:
+   # yeni klinik/hizmet menülerini koruyup Appointments + Login/Register + POST Logout bloklarını birleştirin.
+   dotnet tool restore
+   dotnet tool run dotnet-ef database update --project src/VetConnect.Web --startup-project src/VetConnect.Web
+   dotnet build VetConnect.slnx
+   dotnet test VetConnect.slnx
+   ```
 
 ---
 

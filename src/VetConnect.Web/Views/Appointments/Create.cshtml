@@ -1,0 +1,185 @@
+@model VetConnect.Web.ViewModels.Appointments.CreateAppointmentViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Yeni Randevu Oluştur";
+}
+
+@* İstemci tarafı saat listeleme yalnızca kullanıcı deneyimini kolaylaştırır;
+   gerçek çalışma saati, müsaitlik, ücret/süre ve çakışma doğrulamaları sunucuda yeniden uygulanır. *@
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h1 class="h3 mb-0">Yeni Randevu Oluştur</h1>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Randevulara Dön</a>
+        </div>
+
+        @if (Model.Pets.Count == 0)
+        {
+            <div class="alert alert-warning">
+                Randevu oluşturabilmek için hesabınıza tanımlı aktif bir evcil hayvan bulunmalıdır.
+            </div>
+        }
+
+        <form asp-action="Create" method="post" novalidate>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="PetId" class="form-label"></label>
+                    <select asp-for="PetId" asp-items="Model.Pets" class="form-select">
+                        <option value="">-- Evcil hayvan seçin --</option>
+                    </select>
+                    <span asp-validation-for="PetId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="ServiceId" class="form-label"></label>
+                    <select asp-for="ServiceId" asp-items="Model.Services" class="form-select" id="serviceSelect">
+                        <option value="">-- Hizmet seçin --</option>
+                    </select>
+                    <span asp-validation-for="ServiceId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="Date" class="form-label"></label>
+                    <input asp-for="Date" type="date" class="form-control" id="dateInput" value="@Model.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                    <span asp-validation-for="Date" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="VeterinarianId" class="form-label"></label>
+                    <select asp-for="VeterinarianId" class="form-select" id="vetSelect">
+                        <option value="">-- Veteriner seçin --</option>
+                        @foreach (var vet in Model.AvailableVeterinarians)
+                        {
+                            var label = string.IsNullOrWhiteSpace(vet.Title) ? vet.VeterinarianName : $"{vet.Title} {vet.VeterinarianName}";
+                            <option value="@vet.VeterinarianId" selected="@(Model.VeterinarianId == vet.VeterinarianId)">@label</option>
+                        }
+                    </select>
+                    <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="StartTimeLocal" class="form-label"></label>
+                    <select asp-for="StartTimeLocal" class="form-select" id="slotSelect">
+                        <option value="">-- Saat seçin --</option>
+                        @foreach (var vet in Model.AvailableVeterinarians.Where(v => v.VeterinarianId == Model.VeterinarianId))
+                        {
+                            foreach (var slot in vet.Slots)
+                            {
+                                var timeValue = slot.StartTimeLocal.ToString("HH:mm", CultureInfo.InvariantCulture);
+                                var timeLabel = $"{timeValue} – {slot.EndTimeLocal.ToString("HH:mm", CultureInfo.InvariantCulture)}";
+                                <option value="@timeValue" selected="@(Model.StartTimeLocal == timeValue)">@timeLabel</option>
+                            }
+                        }
+                    </select>
+                    <span asp-validation-for="StartTimeLocal" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12">
+                    <div id="slotStatusInfo" class="form-text">
+                        Hizmet ve tarih seçtiğinizde uygun veterinerler ile 15 dakikalık başlangıç adımlarına göre boş saatler otomatik listelenir.
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="OwnerNotes" class="form-label"></label>
+                    <textarea asp-for="OwnerNotes" class="form-control" rows="3" placeholder="Şikayet veya ön bilgi ekleyebilirsiniz..."></textarea>
+                    <span asp-validation-for="OwnerNotes" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Randevu Talebi Oluştur</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            // Hizmet veya tarih değiştiğinde ortak servis üzerinden uygun veteriner ve saatleri çeker.
+            const $service = $("#serviceSelect");
+            const $date = $("#dateInput");
+            const $vet = $("#vetSelect");
+            const $slot = $("#slotSelect");
+            const $info = $("#slotStatusInfo");
+            let cachedVets = [];
+
+            function populateSlotsForSelectedVet(preferredSlot) {
+                const selectedVetId = parseInt($vet.val(), 10);
+                $slot.empty().append($("<option>", { value: "", text: "-- Saat seçin --" }));
+
+                const vet = cachedVets.find(v => v.veterinarianId === selectedVetId);
+                if (!vet || !vet.slots || vet.slots.length === 0) {
+                    return;
+                }
+
+                vet.slots.forEach(s => {
+                    const option = $("<option>", {
+                        value: s.startTimeLocal,
+                        text: `${s.startTimeLocal} – ${s.endTimeLocal}`
+                    });
+                    if (preferredSlot && preferredSlot === s.startTimeLocal) {
+                        option.prop("selected", true);
+                    }
+                    $slot.append(option);
+                });
+            }
+
+            function loadAvailableSlots() {
+                const serviceId = $service.val();
+                const dateVal = $date.val();
+                const currentVet = $vet.val();
+                const currentSlot = $slot.val();
+
+                if (!serviceId || !dateVal) {
+                    return;
+                }
+
+                $info.text("Uygun veteriner ve saatler sorgulanıyor...");
+                $.getJSON("@Url.Action("AvailableSlots", "Appointments")", { serviceId: serviceId, date: dateVal })
+                    .done(function (data) {
+                        cachedVets = data || [];
+                        $vet.empty().append($("<option>", { value: "", text: "-- Veteriner seçin --" }));
+
+                        if (cachedVets.length === 0) {
+                            $slot.empty().append($("<option>", { value: "", text: "-- Uygun saat bulunamadı --" }));
+                            $info.text("Seçilen tarih ve hizmet için uygun veteriner veya boş saat bulunamadı.");
+                            return;
+                        }
+
+                        cachedVets.forEach(v => {
+                            const label = v.title ? `${v.title} ${v.veterinarianName}` : v.veterinarianName;
+                            const opt = $("<option>", { value: v.veterinarianId, text: label });
+                            if (currentVet && String(v.veterinarianId) === String(currentVet)) {
+                                opt.prop("selected", true);
+                            }
+                            $vet.append(opt);
+                        });
+
+                        if (!$vet.val() && cachedVets.length === 1) {
+                            $vet.val(String(cachedVets[0].veterinarianId));
+                        }
+
+                        populateSlotsForSelectedVet(currentSlot);
+                        $info.text(`${cachedVets.length} uygun veteriner bulundu. Randevu oluşturulduğunda uygunluk sunucuda yeniden doğrulanır.`);
+                    })
+                    .fail(function () {
+                        $info.text("Uygun saatler yüklenirken bir hata oluştu.");
+                    });
+            }
+
+            $service.on("change", loadAvailableSlots);
+            $date.on("change", loadAvailableSlots);
+            $vet.on("change", function () { populateSlotsForSelectedVet(null); });
+
+            if ($service.val() && $date.val()) {
+                loadAvailableSlots();
+            }
+        })();
+    </script>
+}

@@ -1,0 +1,101 @@
+@model VetConnect.Web.ViewModels.Appointments.AppointmentIndexViewModel
+@using VetConnect.Web.Models.Enums
+@using VetConnect.Web.Services
+@{
+    ViewData["Title"] = "Randevular";
+
+    string BadgeClass(AppointmentStatus status) => status switch
+    {
+        AppointmentStatus.Pending => "bg-warning text-dark",
+        AppointmentStatus.Approved => "bg-primary",
+        AppointmentStatus.Completed => "bg-success",
+        AppointmentStatus.Rejected => "bg-danger",
+        AppointmentStatus.Cancelled => "bg-secondary",
+        _ => "bg-light text-dark"
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Randevular</h1>
+    @if (Model.CanCreateAppointment)
+    {
+        <a asp-action="Create" class="btn btn-primary">Yeni Randevu Oluştur</a>
+    }
+</div>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success" role="alert">@successMessage</div>
+}
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+
+<form method="get" asp-action="Index" class="row g-2 align-items-end mb-3">
+    <div class="col-sm-4 col-md-3">
+        <label for="status" class="form-label small text-muted">Duruma Göre Filtrele</label>
+        <select id="status" name="status" class="form-select form-select-sm">
+            <option value="">Tümü</option>
+            @foreach (var status in Enum.GetValues<AppointmentStatus>())
+            {
+                <option value="@status" selected="@(Model.SelectedStatus == status)">
+                    @AppointmentService.GetStatusDisplayName(status)
+                </option>
+            }
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Filtrele</button>
+    </div>
+</form>
+
+@if (Model.Appointments.Count == 0)
+{
+    <div class="alert alert-info">Görüntülenecek randevu kaydı bulunmamaktadır.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Tarih / Saat</th>
+                    <th>Evcil Hayvan</th>
+                    <th>Hizmet</th>
+                    <th>Veteriner</th>
+                    <th>Ücret</th>
+                    <th>Durum</th>
+                    <th class="text-end">İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Appointments)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">@item.StartTimeLocal.ToString("dd.MM.yyyy")</div>
+                            <div class="small text-muted">@item.StartTimeLocal.ToString("HH:mm") – @item.EndTimeLocal.ToString("HH:mm")</div>
+                        </td>
+                        <td>@item.PetName <span class="text-muted small">(@item.PetSpecies)</span></td>
+                        <td>
+                            @item.ServiceName
+                            <div class="small text-muted">@item.ServiceDurationMinutesSnapshot dk</div>
+                        </td>
+                        <td>
+                            @(string.IsNullOrWhiteSpace(item.VeterinarianTitle) ? item.VeterinarianName : $"{item.VeterinarianTitle} {item.VeterinarianName}")
+                            <div class="small text-muted">@item.ClinicName</div>
+                        </td>
+                        <td>@item.ServicePriceSnapshot.ToString("N2") TL</td>
+                        <td>
+                            <span class="badge @BadgeClass(item.Status)">@AppointmentService.GetStatusDisplayName(item.Status)</span>
+                        </td>
+                        <td class="text-end">
+                            <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-primary btn-sm">Detay</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

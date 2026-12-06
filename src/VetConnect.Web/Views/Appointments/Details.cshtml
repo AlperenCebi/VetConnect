@@ -1,0 +1,146 @@
+@model VetConnect.Web.Services.AppointmentDetailsDto
+@using VetConnect.Web.Models.Enums
+@using VetConnect.Web.Services
+@{
+    ViewData["Title"] = $"Randevu #{Model.Id}";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Randevu Detayı #@Model.Id</h1>
+    <div class="d-flex gap-2">
+        @if (Model.CanEdit)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">Düzenle</a>
+        }
+        @if (Model.CanDelete)
+        {
+            <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-outline-danger btn-sm">Sil</a>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Listeye Dön</a>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success" role="alert">@successMessage</div>
+}
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+
+<div class="card mb-4">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Durum</dt>
+            <dd class="col-sm-9 fw-semibold">@AppointmentService.GetStatusDisplayName(Model.Status)</dd>
+
+            <dt class="col-sm-3">Tarih ve Saat</dt>
+            <dd class="col-sm-9">
+                @Model.StartTimeLocal.ToString("dd.MM.yyyy HH:mm") – @Model.EndTimeLocal.ToString("HH:mm")
+                <span class="text-muted small">(@Model.TimeZoneId)</span>
+            </dd>
+
+            <dt class="col-sm-3">Evcil Hayvan / Sahip</dt>
+            <dd class="col-sm-9">@Model.PetName (@Model.PetSpecies) — @Model.OwnerName</dd>
+
+            <dt class="col-sm-3">Klinik ve Veteriner</dt>
+            <dd class="col-sm-9">
+                @Model.ClinicName —
+                @(string.IsNullOrWhiteSpace(Model.VeterinarianTitle) ? Model.VeterinarianName : $"{Model.VeterinarianTitle} {Model.VeterinarianName}")
+            </dd>
+
+            <dt class="col-sm-3">Hizmet (Kayıt Anı Bilgisi)</dt>
+            <dd class="col-sm-9">
+                @Model.ServiceName — @Model.ServiceDurationMinutesSnapshot dk — @Model.ServicePriceSnapshot.ToString("N2") TL
+            </dd>
+
+            @if (!string.IsNullOrWhiteSpace(Model.OwnerNotes))
+            {
+                <dt class="col-sm-3">Başvuru Notu</dt>
+                <dd class="col-sm-9">@Model.OwnerNotes</dd>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Model.CancellationReason))
+            {
+                <dt class="col-sm-3">İptal / Ret Gerekçesi</dt>
+                <dd class="col-sm-9">@Model.CancellationReason</dd>
+            }
+        </dl>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.ExaminationNotes) || !string.IsNullOrWhiteSpace(Model.Diagnosis) || !string.IsNullOrWhiteSpace(Model.TreatmentPlan))
+{
+    <div class="card mb-4">
+        <div class="card-header">Muayene Kayıtları (Salt Okunur)</div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                @if (!string.IsNullOrWhiteSpace(Model.Diagnosis))
+                {
+                    <dt class="col-sm-3">Tanı</dt>
+                    <dd class="col-sm-9">@Model.Diagnosis</dd>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.ExaminationNotes))
+                {
+                    <dt class="col-sm-3">Muayene Notu</dt>
+                    <dd class="col-sm-9">@Model.ExaminationNotes</dd>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.TreatmentPlan))
+                {
+                    <dt class="col-sm-3">Tedavi Planı</dt>
+                    <dd class="col-sm-9">@Model.TreatmentPlan</dd>
+                }
+            </dl>
+        </div>
+    </div>
+}
+
+@* Durum değiştiren tüm aksiyonlar yalnızca yetkili kullanıcılara gösterilir ve
+   global Anti-Forgery Token korumalı POST formları ile gönderilir. *@
+@if (Model.CanApprove || Model.CanReject || Model.CanComplete || Model.CanCancel)
+{
+    <div class="card">
+        <div class="card-header">Randevu İşlemleri</div>
+        <div class="card-body d-flex flex-column gap-3">
+            <div class="d-flex flex-wrap gap-2">
+                @if (Model.CanApprove)
+                {
+                    <form asp-action="Approve" asp-route-id="@Model.Id" method="post">
+                        <button type="submit" class="btn btn-success btn-sm">Onayla</button>
+                    </form>
+                }
+                @if (Model.CanComplete)
+                {
+                    <form asp-action="Complete" asp-route-id="@Model.Id" method="post">
+                        <button type="submit" class="btn btn-primary btn-sm">Tamamlandı Olarak İşaretle</button>
+                    </form>
+                }
+            </div>
+
+            @if (Model.CanReject)
+            {
+                <form asp-action="Reject" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-center">
+                    <div class="col-md-8">
+                        <input name="Reason" maxlength="300" class="form-control form-control-sm" placeholder="Ret gerekçesi (isteğe bağlı)" />
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-danger btn-sm">Reddet</button>
+                    </div>
+                </form>
+            }
+
+            @if (Model.CanCancel)
+            {
+                <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-center">
+                    <div class="col-md-8">
+                        <input name="Reason" maxlength="300" class="form-control form-control-sm" placeholder="İptal gerekçesi (isteğe bağlı)" />
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Randevuyu İptal Et</button>
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+}

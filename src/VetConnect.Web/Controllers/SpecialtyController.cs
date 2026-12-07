@@ -9,7 +9,9 @@ using VetConnect.Web.ViewModels.Specialty;
 
 namespace VetConnect.Web.Controllers;
 
-[Authorize(Policy = AppPolicies.RequireAdmin)]
+[Authorize(Roles = AppRoles.Admin + "," +
+                   AppRoles.Veterinarian + "," +
+                   AppRoles.Member)]
 public class SpecialtyController : Controller
 {
     private readonly SpecialtyManagementService _specialtyService;
@@ -43,6 +45,7 @@ public class SpecialtyController : Controller
         return View(specialty);
     }
 
+    [Authorize(Policy = AppPolicies.RequireAdmin)]
     // Uzmanlık ekleme formunu açma
     [HttpGet]
     public IActionResult Create()
@@ -51,6 +54,7 @@ public class SpecialtyController : Controller
     }
 
     // Yeni uzmanlık ekleme
+    [Authorize(Policy = AppPolicies.RequireAdmin)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public IActionResult Create(SpecialtyFormViewModel model)
@@ -86,6 +90,7 @@ public class SpecialtyController : Controller
     }
 
     // Uzmanlık düzenleme formunu açma
+    [Authorize(Policy = AppPolicies.RequireAdmin)]
     [HttpGet]
     public IActionResult Edit(int id)
     {
@@ -107,6 +112,7 @@ public class SpecialtyController : Controller
     }
 
     // Uzmanlık bilgilerini güncelleme
+    [Authorize(Policy = AppPolicies.RequireAdmin)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public IActionResult Edit(
@@ -152,6 +158,7 @@ public class SpecialtyController : Controller
     }
 
     // Uzmanlık silme onay ekranını açma
+    [Authorize(Policy = AppPolicies.RequireAdmin)]
     [HttpGet]
     public IActionResult Delete(int id)
     {
@@ -166,6 +173,7 @@ public class SpecialtyController : Controller
     }
 
     // Uzmanlığı silme
+    [Authorize(Policy = AppPolicies.RequireAdmin)]
     [HttpPost]
     [ActionName("Delete")]
     [ValidateAntiForgeryToken]

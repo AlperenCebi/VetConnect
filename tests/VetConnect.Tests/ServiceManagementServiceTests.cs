@@ -1,4 +1,5 @@
-﻿
+﻿using System.ComponentModel.DataAnnotations;
+using VetConnect.Web.ViewModels.Service;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using VetConnect.Web.Data;
@@ -254,4 +255,41 @@ public class ServiceManagementServiceTests
         Assert.NotNull(managementService.GetServiceById(
             service.Id));
     }
+
+    [Theory]
+    [InlineData(3, 500)]
+    [InlineData(30, -100)]
+    public void CreateService_RejectsInvalidValues(
+        int duration, int price)
+    {
+        using var connection = new SqliteConnection(
+            "Data Source=:memory:;Foreign Keys=True");
+
+        connection.Open();
+
+        using var context = CreateContext(connection);
+
+        CreateTestService(context);
+
+        ServiceManagementService managementService =
+            new ServiceManagementService(context);
+
+        ServiceFormViewModel model = new ServiceFormViewModel
+        {
+            Name = "Yeni Test Hizmeti",
+            Description = "Doğrulama testi",
+            DurationMinutes = duration,
+            Price = price
+        };
+
+        Assert.Throws<ValidationException>(() =>
+        {
+            managementService.CreateService(model);
+        });
+
+        context.ChangeTracker.Clear();
+
+        Assert.Single(context.Services);
+    }
+
 }

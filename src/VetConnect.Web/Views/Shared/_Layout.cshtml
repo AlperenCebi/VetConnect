@@ -70,6 +70,17 @@
                             </a>
                         </li>
 
+                        @if (User.IsInRole("Admin") || User.IsInRole("Veterinarian") || User.IsInRole("Member"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link"
+                                   asp-controller="Specialty"
+                                   asp-action="Index">
+                                    Uzmanlıklar
+                                </a>
+                            </li>
+                        }
+
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">

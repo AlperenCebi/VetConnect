@@ -1,0 +1,60 @@
+﻿@model VetConnect.Web.Models.Entities.Specialty
+
+@{
+    ViewData["Title"] = "Uzmanlık Sil";
+}
+
+<h1 class="fw-bold mb-2">Uzmanlık Sil</h1>
+
+<p class="text-muted mb-4">
+    Silmek istediğiniz uzmanlık alanını kontrol edin.
+</p>
+
+<div class="alert alert-warning" role="alert">
+
+    <strong>Dikkat!</strong>
+
+    Bu uzmanlık alanını silmek istediğinizden emin misiniz?
+    Bir veterinere atanmış uzmanlık alanları silinemez.
+
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-4">
+
+        <h5>Uzmanlık Adı</h5>
+
+        <p>@Model.Name</p>
+
+        <hr />
+
+        <h5>Uzmanlık Açıklaması</h5>
+
+        <p>
+            @(string.IsNullOrWhiteSpace(Model.Description)
+                ? "Açıklama belirtilmemiş."
+                : Model.Description)
+        </p>
+
+        <form asp-action="Delete"
+              asp-route-id="@Model.Id"
+              method="post">
+
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger mb-3">
+            </div>
+
+            <button type="submit"
+                    class="btn btn-danger">
+                Uzmanlığı Sil
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+</div>

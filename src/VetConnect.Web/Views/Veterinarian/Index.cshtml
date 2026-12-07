@@ -1,0 +1,177 @@
+﻿@model List<VetConnect.Web.ViewModels.Veterinarian.VeterinarianDisplayViewModel>
+
+@using VetConnect.Web.Security
+
+@{
+    ViewData["Title"] = "Veterinerler";
+
+    bool isAdmin = User.IsInRole(AppRoles.Admin);
+    bool isVeterinarian = User.IsInRole(AppRoles.Veterinarian);
+}
+
+<div class="d-flex flex-wrap justify-content-between
+    align-items-center gap-3 mb-4">
+
+    <div>
+        @if (isAdmin)
+        {
+            <h1 class="fw-bold">Veteriner Yönetimi</h1>
+
+            <p class="text-muted mb-0">
+                Kliniğinizde görev yapan veterinerleri yönetin.
+            </p>
+        }
+        else if (isVeterinarian)
+        {
+            <h1 class="fw-bold">Veteriner Profilim</h1>
+        }
+        else
+        {
+            <h1 class="fw-bold">Veterinerlerimiz</h1>
+
+            <p class="text-muted mb-0">
+                Kliniğimizde görev yapan veterinerleri inceleyin.
+            </p>
+        }
+    </div>
+
+    @if (isAdmin)
+    {
+        <div class="d-flex flex-wrap gap-2">
+
+            <a asp-action="Create"
+               class="btn btn-primary">
+                + Yeni Veteriner
+            </a>
+
+            <a asp-action="Link"
+               class="btn btn-outline-primary">
+                Mevcut Kullanıcıyı İlişkilendir
+            </a>
+
+        </div>
+    }
+
+</div>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success" role="status">
+        @TempData["SuccessMessage"]
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger" role="alert">
+        @TempData["ErrorMessage"]
+    </div>
+}
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">
+        Görüntülenebilecek veteriner kaydı bulunmamaktadır.
+    </div>
+}
+else
+{
+    <div class="row g-4">
+
+        @foreach (var item in Model)
+        {
+            <div class="col-12 col-md-6 col-xl-4">
+
+                <div class="card shadow-sm h-100">
+
+                    <div class="card-body p-4">
+
+                        <div class="d-flex
+                            justify-content-between
+                            align-items-start gap-2">
+
+                            <h4 class="fw-bold">
+                                @item.FullName
+                            </h4>
+
+                            @if (isAdmin)
+                            {
+                                if (item.IsActive)
+                                {
+                                    <span class="badge bg-success">
+                                        Aktif
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">
+                                        Pasif
+                                    </span>
+                                }
+                            }
+
+                        </div>
+
+                        <p class="text-muted">
+                            @(string.IsNullOrWhiteSpace(item.Title)
+                                ? "Veteriner Hekim"
+                                : item.Title)
+                        </p>
+
+                        <hr />
+
+                        <p>
+                            <strong>Klinik:</strong>
+                            @item.ClinicName
+                        </p>
+
+                        @if (!string.IsNullOrWhiteSpace(
+                            item.LicenseNumber))
+                        {
+                            <p>
+                                <strong>Ruhsat Numarası:</strong>
+                                @item.LicenseNumber
+                            </p>
+                        }
+
+                    </div>
+
+                    <div class="card-footer bg-transparent p-3">
+
+                        <div class="d-flex flex-wrap gap-2">
+
+                            <a asp-action="Details"
+                               asp-route-id="@item.Id"
+                               class="btn btn-sm btn-outline-primary">
+                                Detay
+                            </a>
+
+                            @if (isAdmin)
+                            {
+                                <a asp-action="Edit"
+                                   asp-route-id="@item.Id"
+                                   class="btn btn-sm btn-outline-secondary">
+                                    Düzenle
+                                </a>
+
+                                @if (item.IsActive)
+                                {
+                                    <a asp-action="Deactivate"
+                                       asp-route-id="@item.Id"
+                                       class="btn btn-sm btn-outline-danger">
+                                        Pasifleştir
+                                    </a>
+                                }
+                            }
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+        }
+
+    </div>
+}

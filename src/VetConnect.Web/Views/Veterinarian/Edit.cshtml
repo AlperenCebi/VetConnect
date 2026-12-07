@@ -1,0 +1,95 @@
+﻿@model VetConnect.Web.ViewModels.Veterinarian.VeterinarianEditViewModel
+
+@{
+    ViewData["Title"] = "Veteriner Düzenle";
+}
+
+<h1 class="fw-bold mb-2">Veteriner Düzenle</h1>
+
+<p class="text-muted mb-4">
+    Veteriner hekimin profil bilgilerini güncelleyin.
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <form asp-action="Edit"
+              asp-route-id="@ViewData["VeterinarianId"]"
+              method="post">
+
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+
+                <label asp-for="FullName"
+                       class="form-label"></label>
+
+                <input asp-for="FullName"
+                       class="form-control" />
+
+                <span asp-validation-for="FullName"
+                      class="text-danger"></span>
+
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="LicenseNumber"
+                       class="form-label"></label>
+
+                <input asp-for="LicenseNumber"
+                       class="form-control" />
+
+                <span asp-validation-for="LicenseNumber"
+                      class="text-danger"></span>
+
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="Title"
+                       class="form-label"></label>
+
+                <input asp-for="Title"
+                       class="form-control" />
+
+                <span asp-validation-for="Title"
+                      class="text-danger"></span>
+
+            </div>
+
+            <div class="mb-4">
+
+                <label asp-for="Biography"
+                       class="form-label"></label>
+
+                <textarea asp-for="Biography"
+                          class="form-control"
+                          rows="5"></textarea>
+
+                <span asp-validation-for="Biography"
+                      class="text-danger"></span>
+
+            </div>
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Değişiklikleri Kaydet
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

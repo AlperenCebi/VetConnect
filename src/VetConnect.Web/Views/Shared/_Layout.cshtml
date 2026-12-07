@@ -2,6 +2,12 @@
 @using VetConnect.Web.Models.Entities
 @inject UserManager<ApplicationUser> UserManager
 
+@{
+    var navbarUser = User.Identity?.IsAuthenticated == true
+        ? await UserManager.GetUserAsync(User)
+        : null;
+}
+
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -20,7 +26,7 @@
 <body class="d-flex flex-column min-vh-100">
 
     <header>
-        <nav class="navbar navbar-expand-lg navbar-dark vet-navbar">
+        <nav class="navbar navbar-expand-xl navbar-dark vet-navbar">
             <div class="container">
 
                 <a class="navbar-brand fw-bold"
@@ -29,6 +35,15 @@
                    asp-action="Index">
                     VetConnect
                 </a>
+
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <span class="d-xl-none text-white fw-semibold
+                        small ms-auto me-2 text-truncate"
+                          style="max-width: 35%;">
+                        @(navbarUser?.FullName ?? "Kullanıcı")
+                    </span>
+                }
 
                 <button class="navbar-toggler"
                         type="button"
@@ -42,7 +57,7 @@
 
                 <div class="collapse navbar-collapse" id="vetConnectNavbar">
 
-                    <ul class="navbar-nav ms-auto">
+                    <ul class="navbar-nav me-auto ms-lg-4">
                         <li class="nav-item">
                             <a class="nav-link"
                                asp-area=""
@@ -81,6 +96,22 @@
                             </li>
                         }
 
+                        <li class="nav-item">
+                            <a class="nav-link"
+                               asp-controller="Veterinarian"
+                               asp-action="Index">
+                                @if (User.IsInRole("Veterinarian") &&
+                                     !User.IsInRole("Admin"))
+                                {
+                                    @:Profilim
+                                }
+                                else
+                                {
+                                    @:Veterinerler
+                                }
+                            </a>
+                        </li>
+
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
@@ -88,16 +119,12 @@
                             </li>
                         }
                     </ul>
-                    <ul class="navbar-nav align-items-sm-center gap-2">
+                    <ul class="navbar-nav ms-lg-auto align-items-lg-center gap-2">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            <li class="nav-item">
-                                @{
-                                    var currentUser = await UserManager.GetUserAsync(User);
-                                }
-
-                                <span class="navbar-text small text-white">
-                                    @(currentUser?.FullName ?? "Kullanıcı")
+                            <li class="nav-item d-none d-xl-flex align-items-center">
+                                <span class="navbar-text text-white fw-semibold me-lg-2">
+                                    @(navbarUser?.FullName ?? "Kullanıcı")
                                 </span>
                             </li>
                             <li class="nav-item">

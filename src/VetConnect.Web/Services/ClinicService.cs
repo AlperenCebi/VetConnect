@@ -1,4 +1,4 @@
-﻿
+
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using VetConnect.Web.Data;
@@ -180,8 +180,9 @@ public class ClinicService
                  a.Status == AppointmentStatus.Approved))
             .ToList();
 
-        // Kliniğin saat dilimini alıyoruz.
-        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(
+        // Randevu motoruyla aynı saat dilimi çözümlemesini (IANA <-> Windows geri dönüşlü)
+        // kullanarak çalışma saati ve randevu karşılaştırmalarında tutarlılık sağlıyoruz.
+        var timeZone = AppointmentService.ResolveClinicTimeZone(
             clinic.TimeZoneId);
 
         foreach (var appointment in appointments)

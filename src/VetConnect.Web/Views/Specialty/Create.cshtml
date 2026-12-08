@@ -1,0 +1,67 @@
+﻿@model VetConnect.Web.ViewModels.Specialty.SpecialtyFormViewModel
+
+@{
+    ViewData["Title"] = "Yeni Uzmanlık";
+}
+
+<h1 class="fw-bold mb-2">Yeni Uzmanlık</h1>
+
+<p class="text-muted mb-4">
+    Kliniğiniz için yeni bir uzmanlık alanı oluşturun.
+</p>
+
+<div class="card shadow-sm">
+    <div class="card-body p-4">
+
+        <form asp-action="Create" method="post">
+
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger mb-3">
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="Name"
+                       class="form-label"></label>
+
+                <input asp-for="Name"
+                       class="form-control"
+                       placeholder="Örn. Cerrahi" />
+
+                <span asp-validation-for="Name"
+                      class="text-danger"></span>
+
+            </div>
+
+            <div class="mb-4">
+
+                <label asp-for="Description"
+                       class="form-label"></label>
+
+                <textarea asp-for="Description"
+                          class="form-control"
+                          rows="4"></textarea>
+
+                <span asp-validation-for="Description"
+                      class="text-danger"></span>
+
+            </div>
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Uzmanlığı Kaydet
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

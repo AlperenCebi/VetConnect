@@ -1,0 +1,122 @@
+﻿@model VetConnect.Web.Models.Entities.Service
+
+@using VetConnect.Web.Security
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Hizmet Detayları";
+
+    bool isAdmin = User.IsInRole(AppRoles.Admin);
+}
+
+<h1 class="fw-bold mb-2">Hizmet Detayları</h1>
+
+<p class="text-muted mb-4">
+    Hizmete ait ayrıntılı bilgileri görüntüleyebilirsiniz.
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <h2 class="fw-bold mb-4">
+            @Model.Name
+        </h2>
+
+        <dl class="row">
+
+            <dt class="col-sm-3">
+                Hizmet Adı
+            </dt>
+
+            <dd class="col-sm-9">
+                @Model.Name
+            </dd>
+
+            <dt class="col-sm-3">
+                Açıklama
+            </dt>
+
+            <dd class="col-sm-9">
+                @if (string.IsNullOrWhiteSpace(Model.Description))
+                {
+                    <span class="text-muted">
+                        Açıklama bulunmamaktadır.
+                    </span>
+                }
+                else
+                {
+                    @Model.Description
+                }
+            </dd>
+
+            <dt class="col-sm-3">
+                Hizmet Süresi
+            </dt>
+
+            <dd class="col-sm-9">
+                @Model.DurationMinutes dakika
+            </dd>
+
+            <dt class="col-sm-3">
+                Hizmet Ücreti
+            </dt>
+
+            <dd class="col-sm-9">
+                @Model.Price.ToString("N2",
+                    CultureInfo.GetCultureInfo("tr-TR")) TL
+            </dd>
+
+            @if (isAdmin)
+            {
+                <dt class="col-sm-3">
+                    Durum
+                </dt>
+
+                <dd class="col-sm-9">
+                    @if (Model.IsActive)
+                    {
+                        <span class="badge bg-success">
+                            Aktif
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">
+                            Pasif
+                        </span>
+                    }
+                </dd>
+            }
+
+        </dl>
+
+        <hr />
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                Listeye Dön
+            </a>
+
+            @if (isAdmin)
+            {
+                <a asp-action="Edit"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-primary">
+                    Düzenle
+                </a>
+
+                <a asp-action="Delete"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-danger">
+                    Sil
+                </a>
+            }
+
+        </div>
+
+    </div>
+
+</div>

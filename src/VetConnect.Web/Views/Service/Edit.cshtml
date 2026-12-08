@@ -1,0 +1,120 @@
+﻿@model VetConnect.Web.ViewModels.Service.ServiceFormViewModel
+
+@{
+    ViewData["Title"] = "Hizmet Düzenle";
+}
+
+<h1 class="fw-bold mb-2">Hizmet Düzenle</h1>
+
+<p class="text-muted mb-4">
+    Mevcut hizmetin bilgilerini güncelleyebilirsiniz.
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <form asp-action="Edit"
+              asp-route-id="@ViewData["ServiceId"]"
+              method="post">
+
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger mb-3">
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="Name"
+                       class="form-label"></label>
+
+                <input asp-for="Name"
+                       class="form-control" />
+
+                <span asp-validation-for="Name"
+                      class="text-danger"></span>
+
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="Description"
+                       class="form-label"></label>
+
+                <textarea asp-for="Description"
+                          class="form-control"
+                          rows="4"></textarea>
+
+                <span asp-validation-for="Description"
+                      class="text-danger"></span>
+
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="DurationMinutes"
+                       class="form-label"></label>
+
+                <input asp-for="DurationMinutes"
+                       class="form-control"
+                       type="number"
+                       min="5"
+                       max="480"
+                       step="1" />
+
+                <span asp-validation-for="DurationMinutes"
+                      class="text-danger"></span>
+
+                <div class="form-text">
+                    Hizmet süresi 5 ile 480 dakika arasında olmalıdır.
+                </div>
+
+            </div>
+
+            <div class="mb-4">
+
+                <label asp-for="Price"
+                       class="form-label"></label>
+
+                <div class="input-group">
+
+                    <input asp-for="Price"
+                           class="form-control"
+                           type="number"
+                           min="0"
+                           max="1000000"
+                           step="0.01" />
+
+                    <span class="input-group-text">TL</span>
+
+                </div>
+
+                <span asp-validation-for="Price"
+                      class="text-danger"></span>
+
+            </div>
+
+            <div class="alert alert-info">
+                Hizmetin süre ve ücret bilgilerinin değiştirilmesi,
+                daha önce oluşturulmuş randevuların kayıtlı
+                süre ve ücret bilgilerini etkilemez.
+            </div>
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Değişiklikleri Kaydet
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

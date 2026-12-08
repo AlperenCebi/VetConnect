@@ -12,7 +12,7 @@ VetConnect, Sakarya Üniversitesi **Web Programlama** dersi (2026–2027 Güz D�
 | **Geliştirici A (Backend & Altyapı)** | `[Öğrenci 1 Ad Soyad — eklenecek]` — `[Öğrenci 1 Numara — eklenecek]` (GitHub: `AlperenCebi`) |
 | **Geliştirici B (Klinik & Arayüz Modülleri)** | `[Öğrenci 2 Ad Soyad — eklenecek]` — `[Öğrenci 2 Numara — eklenecek]` (GitHub: `[GitHub Kullanıcı Adı — eklenecek]`) |
 | **GitHub Deposu** | https://github.com/AlperenCebi/VetConnect |
-| **Hedef Tamamlanma / Resmî Teslim** | 10 Aralık 2026 / 18 Aralık 2026 |
+| **Proje İçi Hedef Tamamlanma / Resmî Teslim** | 16 Aralık 2026 / 18 Aralık 2026 |
 
 ## Projenin Amacı
 

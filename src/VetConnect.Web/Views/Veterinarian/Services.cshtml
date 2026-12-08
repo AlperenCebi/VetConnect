@@ -1,0 +1,88 @@
+﻿@model VetConnect.Web.ViewModels.Veterinarian.VeterinarianAssignmentViewModel
+
+@{
+    ViewData["Title"] = "Hizmet Atama";
+}
+
+<h1 class="fw-bold mb-2">
+    Veteriner Hizmetlerini Düzenle
+</h1>
+
+<p class="text-muted mb-4">
+    Veterinerin sunabileceği klinik hizmetlerini seçiniz.
+</p>
+
+<div class="card shadow-sm">
+    <div class="card-body p-4">
+
+        <h4 class="fw-bold">@Model.VeterinarianName</h4>
+
+        <hr />
+
+        <form asp-action="Services"
+              asp-route-id="@Model.VeterinarianId"
+              method="post">
+
+            <div asp-validation-summary="All"
+                 class="text-danger mb-3"></div>
+
+            @if (Model.Options.Count == 0)
+            {
+                <div class="alert alert-info">
+                    Atanabilecek hizmet bulunmamaktadır.
+                </div>
+            }
+            else
+            {
+                <div class="row g-3 mb-4">
+
+                    @foreach (var option in Model.Options)
+                    {
+                        <div class="col-12 col-md-6">
+
+                            <div class="border rounded p-3">
+
+                                <div class="form-check">
+
+                                    <input type="checkbox"
+                                           class="form-check-input"
+                                           name="SelectedIds"
+                                           value="@option.Value"
+                                           id="service-@option.Value"
+                                           checked="@option.Selected" />
+
+                                    <label class="form-check-label"
+                                           for="service-@option.Value">
+                                        @option.Text
+                                    </label>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+                    }
+
+                </div>
+            }
+
+            <p class="text-muted small">
+                Devam eden veya gelecekteki bekleyen ya da
+                onaylanmış randevulara bağlı hizmetler kaldırılamaz.
+            </p>
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Değişiklikleri Kaydet
+            </button>
+
+            <a asp-action="Details"
+               asp-route-id="@Model.VeterinarianId"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+</div>

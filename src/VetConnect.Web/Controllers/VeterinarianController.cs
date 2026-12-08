@@ -332,6 +332,160 @@ public class VeterinarianController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+
+    // Veterinerin uzmanlık atama ekranı
+    [HttpGet]
+    [Authorize(Policy = AppPolicies.RequireAdmin)]
+    public IActionResult Specialties(int id)
+    {
+        var model = _vetService.GetSpecialtyAssignments(
+            User, id);
+
+        if (model == null)
+        {
+            return NotFound();
+        }
+
+        return View(model);
+    }
+
+    // Veterinerin uzmanlık atamalarını güncelleme
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = AppPolicies.RequireAdmin)]
+    public IActionResult Specialties(
+        [FromRoute] int id,
+        VeterinarianAssignmentViewModel model)
+    {
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                var result = _vetService
+                    .UpdateSpecialtyAssignments(
+                        User, id, model.SelectedIds);
+
+                if (result.Succeeded)
+                {
+                    TempData["SuccessMessage"] =
+                        "Veteriner uzmanlıkları başarıyla güncellendi.";
+
+                    return RedirectToAction(
+                        nameof(Details), new { id });
+                }
+
+                if (result.StatusCode ==
+                    ServiceStatusCode.NotFound)
+                {
+                    return NotFound();
+                }
+
+                AddServiceErrors(result);
+            }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Uzmanlık atamaları güncellenemedi.");
+            }
+        }
+
+        var pageModel = _vetService
+            .GetSpecialtyAssignments(User, id);
+
+        if (pageModel == null)
+        {
+            return NotFound();
+        }
+
+        pageModel.SelectedIds = model.SelectedIds;
+
+        foreach (var option in pageModel.Options)
+        {
+            option.Selected = model.SelectedIds.Contains(
+                int.Parse(option.Value!));
+        }
+
+        return View(pageModel);
+    }
+
+    // Veterinerin hizmet atama ekranı
+    [HttpGet]
+    [Authorize(Policy = AppPolicies.RequireAdmin)]
+    public IActionResult Services(int id)
+    {
+        var model = _vetService.GetServiceAssignments(
+            User, id);
+
+        if (model == null)
+        {
+            return NotFound();
+        }
+
+        return View(model);
+    }
+
+    // Veterinerin hizmet atamalarını güncelleme
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = AppPolicies.RequireAdmin)]
+    public IActionResult Services(
+        [FromRoute] int id,
+        VeterinarianAssignmentViewModel model)
+    {
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                var result = _vetService
+                    .UpdateServiceAssignments(
+                        User, id, model.SelectedIds);
+
+                if (result.Succeeded)
+                {
+                    TempData["SuccessMessage"] =
+                        "Veteriner hizmetleri başarıyla güncellendi.";
+
+                    return RedirectToAction(
+                        nameof(Details), new { id });
+                }
+
+                if (result.StatusCode ==
+                    ServiceStatusCode.NotFound)
+                {
+                    return NotFound();
+                }
+
+                AddServiceErrors(result);
+            }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Hizmet atamaları güncellenemedi.");
+            }
+        }
+
+        var pageModel = _vetService
+            .GetServiceAssignments(User, id);
+
+        if (pageModel == null)
+        {
+            return NotFound();
+        }
+
+        pageModel.SelectedIds = model.SelectedIds;
+
+        foreach (var option in pageModel.Options)
+        {
+            option.Selected = model.SelectedIds.Contains(
+                int.Parse(option.Value!));
+        }
+
+        return View(pageModel);
+    }
+
+
     // Servis katmanından gelen hataları forma aktarma
     private void AddServiceErrors(ServiceResult result)
     {

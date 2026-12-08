@@ -16,4 +16,8 @@ public class VeterinarianDisplayViewModel
     public string ClinicName { get; set; } = string.Empty;
 
     public bool IsActive { get; set; }
+   
+    public List<string> SpecialtyNames { get; set; } = new();
+
+    public List<string> ServiceNames { get; set; } = new();
 }

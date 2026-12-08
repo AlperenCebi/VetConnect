@@ -8,6 +8,13 @@
     bool isAdmin = User.IsInRole(AppRoles.Admin);
 }
 
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success" role="status">
+        @TempData["SuccessMessage"]
+    </div>
+}
+
 <h1 class="fw-bold mb-2">Veteriner Detayları</h1>
 
 <p class="text-muted mb-4">
@@ -70,6 +77,48 @@
                 : Model.Biography)
         </p>
 
+        
+        <hr />
+
+        <h5>Uzmanlık Alanları</h5>
+
+        @if (Model.SpecialtyNames.Count == 0)
+        {
+            <p class="text-muted">
+                Henüz uzmanlık alanı atanmamıştır.
+            </p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var specialty in Model.SpecialtyNames)
+                {
+                    <li>@specialty</li>
+                }
+            </ul>
+        }
+
+        <hr />
+
+        <h5>Sunduğu Hizmetler</h5>
+
+        @if (Model.ServiceNames.Count == 0)
+        {
+            <p class="text-muted">
+                Henüz hizmet atanmamıştır.
+            </p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var service in Model.ServiceNames)
+                {
+                    <li>@service</li>
+                }
+            </ul>
+        }
+
+
         <div class="d-flex flex-wrap gap-2 mt-4">
 
             <a asp-action="Index"
@@ -83,6 +132,18 @@
                    asp-route-id="@Model.Id"
                    class="btn btn-primary">
                     Düzenle
+                </a>
+
+                <a asp-action="Specialties"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-primary">
+                    Uzmanlıkları Düzenle
+                </a>
+
+                <a asp-action="Services"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-primary">
+                    Hizmetleri Düzenle
                 </a>
 
                 @if (Model.IsActive)

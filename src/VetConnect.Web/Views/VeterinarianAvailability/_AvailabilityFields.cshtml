@@ -1,0 +1,79 @@
+﻿@model VetConnect.Web.ViewModels.Veterinarian.VeterinarianAvailabilityViewModel
+
+<div asp-validation-summary="All"
+     class="text-danger mb-3"></div>
+
+<div class="mb-3">
+
+    <label asp-for="DayOfWeek"
+           class="form-label"></label>
+
+    <select asp-for="DayOfWeek"
+            class="form-select">
+
+        <option value="">Gün seçiniz</option>
+        <option value="1">Pazartesi</option>
+        <option value="2">Salı</option>
+        <option value="3">Çarşamba</option>
+        <option value="4">Perşembe</option>
+        <option value="5">Cuma</option>
+        <option value="6">Cumartesi</option>
+        <option value="0">Pazar</option>
+
+    </select>
+
+    <span asp-validation-for="DayOfWeek"
+          class="text-danger"></span>
+
+</div>
+
+<div class="row">
+
+    <div class="col-md-6 mb-3">
+
+        <label asp-for="StartTime"
+               class="form-label"></label>
+
+        <input asp-for="StartTime"
+               asp-format="{0:HH:mm}"
+               type="time"
+               class="form-control" />
+
+        <span asp-validation-for="StartTime"
+              class="text-danger"></span>
+
+    </div>
+
+    <div class="col-md-6 mb-3">
+
+        <label asp-for="EndTime"
+               class="form-label"></label>
+
+        <input asp-for="EndTime"
+               asp-format="{0:HH:mm}"
+               type="time"
+               class="form-control" />
+
+        <span asp-validation-for="EndTime"
+              class="text-danger"></span>
+
+    </div>
+
+</div>
+
+<div class="form-check mb-3">
+
+    <input asp-for="IsAvailable"
+           class="form-check-input" />
+
+    <label asp-for="IsAvailable"
+           class="form-check-label"></label>
+
+</div>
+
+<div class="alert alert-info small">
+
+    Aktif müsaitlikler klinik çalışma saatleri içerisinde
+    olmalı ve diğer vardiyalarla çakışmamalıdır.
+
+</div>

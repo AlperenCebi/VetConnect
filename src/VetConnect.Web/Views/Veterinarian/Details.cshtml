@@ -126,6 +126,13 @@
                 Listeye Dön
             </a>
 
+            <a asp-controller="VeterinarianAvailability"
+               asp-action="Index"
+               asp-route-id="@Model.Id"
+               class="btn btn-outline-primary">
+                Müsaitlik Saatleri
+            </a>
+
             @if (isAdmin)
             {
                 <a asp-action="Edit"

@@ -1,0 +1,47 @@
+﻿@model VetConnect.Web.ViewModels.Veterinarian.VeterinarianAvailabilityViewModel
+
+@{
+    ViewData["Title"] = "Müsaitlik Düzenle";
+}
+
+<h1 class="fw-bold mb-2">
+    Müsaitlik Düzenle
+</h1>
+
+<p class="text-muted mb-4">
+    @Model.VeterinarianName
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <form asp-action="Edit"
+              asp-route-id="@Model.VeterinarianId"
+              asp-route-availabilityId="@Model.Id"
+              method="post">
+
+            <partial name="_AvailabilityFields"
+                     model="Model" />
+
+            <p class="text-muted small">
+                Yapılan değişiklikler mevcut bekleyen ve
+                onaylanmış randevuları etkilememelidir.
+            </p>
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Değişiklikleri Kaydet
+            </button>
+
+            <a asp-action="Index"
+               asp-route-id="@Model.VeterinarianId"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>

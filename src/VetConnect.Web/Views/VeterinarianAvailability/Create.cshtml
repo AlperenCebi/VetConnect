@@ -1,0 +1,41 @@
+﻿@model VetConnect.Web.ViewModels.Veterinarian.VeterinarianAvailabilityViewModel
+
+@{
+    ViewData["Title"] = "Yeni Müsaitlik";
+}
+
+<h1 class="fw-bold mb-2">
+    Yeni Müsaitlik Ekle
+</h1>
+
+<p class="text-muted mb-4">
+    @Model.VeterinarianName
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <form asp-action="Create"
+              asp-route-id="@Model.VeterinarianId"
+              method="post">
+
+            <partial name="_AvailabilityFields"
+                     model="Model" />
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Kaydet
+            </button>
+
+            <a asp-action="Index"
+               asp-route-id="@Model.VeterinarianId"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>

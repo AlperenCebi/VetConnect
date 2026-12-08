@@ -1,0 +1,84 @@
+﻿@model VetConnect.Web.ViewModels.Veterinarian.VeterinarianAvailabilityViewModel
+
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Müsaitlik Sil";
+
+    var culture = CultureInfo.GetCultureInfo("tr-TR");
+}
+
+<h1 class="fw-bold mb-4">
+    Müsaitlik Sil
+</h1>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <div class="alert alert-warning">
+            Bu müsaitlik kaydını silmek istediğinizden
+            emin misiniz?
+        </div>
+
+        <dl class="row">
+
+            <dt class="col-sm-4">Veteriner</dt>
+
+            <dd class="col-sm-8">
+                @Model.VeterinarianName
+            </dd>
+
+            <dt class="col-sm-4">Gün</dt>
+
+            <dd class="col-sm-8">
+                @(Model.DayOfWeek.HasValue
+                    ? culture.DateTimeFormat.GetDayName(
+                        Model.DayOfWeek.Value)
+                    : "-")
+            </dd>
+
+            <dt class="col-sm-4">Başlangıç Saati</dt>
+
+            <dd class="col-sm-8">
+                @(Model.StartTime?.ToString("HH:mm"))
+            </dd>
+
+            <dt class="col-sm-4">Bitiş Saati</dt>
+
+            <dd class="col-sm-8">
+                @(Model.EndTime?.ToString("HH:mm"))
+            </dd>
+
+            <dt class="col-sm-4">Durum</dt>
+
+            <dd class="col-sm-8">
+                @(Model.IsAvailable ? "Müsait" : "Pasif")
+            </dd>
+
+        </dl>
+
+        <form asp-action="Delete"
+              asp-route-id="@Model.VeterinarianId"
+              asp-route-availabilityId="@Model.Id"
+              method="post">
+
+            <div asp-validation-summary="All"
+                 class="text-danger mb-3"></div>
+
+            <button type="submit"
+                    class="btn btn-danger">
+                Evet, Sil
+            </button>
+
+            <a asp-action="Index"
+               asp-route-id="@Model.VeterinarianId"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>

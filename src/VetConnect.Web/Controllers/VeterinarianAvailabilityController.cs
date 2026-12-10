@@ -233,11 +233,11 @@ public class VeterinarianAvailabilityController : Controller
         {
             return Forbid();
         }
-
         bool isEdit = availabilityId.HasValue;
 
-        if (isEdit && !page.Availabilities.Any(
-            a => a.Id == availabilityId.Value))
+        if (availabilityId is int existingAvailabilityId &&
+            !page.Availabilities.Any(
+                a => a.Id == existingAvailabilityId))
         {
             return NotFound();
         }

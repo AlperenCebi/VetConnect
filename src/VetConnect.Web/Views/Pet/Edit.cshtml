@@ -1,0 +1,40 @@
+﻿@model VetConnect.Web.ViewModels.Pet.PetFormViewModel
+
+@{
+    ViewData["Title"] = "Evcil Hayvan Düzenle";
+}
+
+<h1 class="fw-bold mb-2">
+    Evcil Hayvan Düzenle
+</h1>
+
+<p class="text-muted mb-4">
+    @Model.Name isimli evcil hayvanın bilgilerini güncelleyin.
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <form asp-action="Edit"
+              asp-route-id="@Model.Id"
+              method="post">
+
+            <partial name="_PetFormFields" model="Model" />
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Değişiklikleri Kaydet
+            </button>
+
+            <a asp-action="Details"
+               asp-route-id="@Model.Id"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>

@@ -1,0 +1,119 @@
+﻿@model VetConnect.Web.ViewModels.Pet.PetDisplayViewModel
+
+@{
+    ViewData["Title"] = "Evcil Hayvan Detayları";
+}
+
+<h1 class="fw-bold mb-4">
+    Evcil Hayvan Detayları
+</h1>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success" role="status">
+        @TempData["SuccessMessage"]
+    </div>
+}
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <div class="d-flex justify-content-between
+            align-items-center">
+
+            <h3 class="fw-bold">@Model.Name</h3>
+
+            @if (Model.IsActive)
+            {
+                <span class="badge bg-success">Aktif</span>
+            }
+            else
+            {
+                <span class="badge bg-secondary">Pasif</span>
+            }
+
+        </div>
+
+        <hr />
+
+        <dl class="row">
+
+            <dt class="col-sm-4">Hayvan Sahibi</dt>
+            <dd class="col-sm-8">@Model.OwnerName</dd>
+
+            <dt class="col-sm-4">Tür</dt>
+            <dd class="col-sm-8">@Model.Species</dd>
+
+            <dt class="col-sm-4">Irk</dt>
+            <dd class="col-sm-8">
+                @(Model.Breed ?? "Belirtilmemiş")
+            </dd>
+
+            <dt class="col-sm-4">Cinsiyet</dt>
+            <dd class="col-sm-8">
+                @(Model.Gender ?? "Belirtilmemiş")
+            </dd>
+
+            <dt class="col-sm-4">Doğum Tarihi</dt>
+            <dd class="col-sm-8">
+                @(Model.BirthDate?.ToString("dd.MM.yyyy")
+                    ?? "Belirtilmemiş")
+            </dd>
+
+            <dt class="col-sm-4">Ağırlık</dt>
+            <dd class="col-sm-8">
+                @(Model.WeightKg.HasValue
+                    ? Model.WeightKg.Value.ToString("0.##") + " kg"
+                    : "Belirtilmemiş")
+            </dd>
+
+            <dt class="col-sm-4">Mikroçip Numarası</dt>
+            <dd class="col-sm-8">
+                @(Model.MicrochipNumber ?? "Belirtilmemiş")
+            </dd>
+
+        </dl>
+
+        <hr />
+
+        <h5>Notlar</h5>
+
+        <p style="white-space: pre-wrap;">
+            @(string.IsNullOrWhiteSpace(Model.Notes)
+                ? "Not bulunmamaktadır."
+                : Model.Notes)
+        </p>
+
+        <hr />
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                Listeye Dön
+            </a>
+
+            @if (Model.CanManage)
+            {
+                <a asp-action="Edit"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-primary">
+                    Düzenle
+                </a>
+
+                @if (Model.IsActive)
+                {
+                    <a asp-action="Deactivate"
+                       asp-route-id="@Model.Id"
+                       class="btn btn-outline-danger">
+                        Pasifleştir
+                    </a>
+                }
+            }
+
+        </div>
+
+    </div>
+
+</div>

@@ -119,6 +119,33 @@
                             </li>
                         }
 
+                        
+                        @if (User.IsInRole(AppRoles.Admin) ||
+                             User.IsInRole(AppRoles.Veterinarian) ||
+                             User.IsInRole(AppRoles.Member))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link"
+                                   asp-controller="Pet"
+                                   asp-action="Index">
+
+                                    @if (User.IsInRole(AppRoles.Admin))
+                                    {
+                                        @:Evcil Hayvanlar
+                                    }
+                                    else if (User.IsInRole(AppRoles.Member))
+                                    {
+                                        @:Hayvanlarım
+                                    }
+                                    else
+                                    {
+                                        @:Hastalarım
+                                    }
+
+                                </a>
+                            </li>
+                        }
+
 
                         @if (User.Identity?.IsAuthenticated == true)
                         {

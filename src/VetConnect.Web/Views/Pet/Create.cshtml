@@ -1,0 +1,62 @@
+﻿@model VetConnect.Web.ViewModels.Pet.PetCreateViewModel
+
+@{
+    ViewData["Title"] = "Yeni Evcil Hayvan";
+}
+
+<h1 class="fw-bold mb-2">
+    Yeni Evcil Hayvan Ekle
+</h1>
+
+<p class="text-muted mb-4">
+    Evcil hayvanın bilgilerini giriniz.
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <form asp-action="Create" method="post">
+
+            @if (Model.IsAdmin)
+            {
+                <div class="mb-3">
+
+                    <label asp-for="OwnerId"
+                           class="form-label"></label>
+
+                    <select asp-for="OwnerId"
+                            asp-items="Model.Owners"
+                            class="form-select">
+
+                        <option value="">
+                            Hayvan sahibi seçiniz
+                        </option>
+
+                    </select>
+
+                    <span asp-validation-for="OwnerId"
+                          class="text-danger"></span>
+
+                </div>
+
+                <hr />
+            }
+
+            <partial name="_PetFormFields" model="Model" />
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Kaydet
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>

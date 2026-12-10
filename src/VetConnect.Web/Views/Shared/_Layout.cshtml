@@ -97,21 +97,28 @@
                             </li>
                         }
 
-                        <li class="nav-item">
-                            <a class="nav-link"
-                               asp-controller="Veterinarian"
-                               asp-action="Index">
-                                @if (User.IsInRole("Veterinarian") &&
-                                     !User.IsInRole("Admin"))
-                                {
-                                    @:Profilim
-                                }
-                                else
-                                {
-                                    @:Veterinerler
-                                }
-                            </a>
-                        </li>
+                        
+                        @if (User.IsInRole(AppRoles.Admin) ||
+                             User.IsInRole(AppRoles.Veterinarian) ||
+                             User.IsInRole(AppRoles.Member))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link"
+                                   asp-controller="Veterinarian"
+                                   asp-action="Index">
+                                    @if (User.IsInRole(AppRoles.Veterinarian) &&
+                                         !User.IsInRole(AppRoles.Admin))
+                                    {
+                                        @:Profilim
+                                    }
+                                    else
+                                    {
+                                        @:Veterinerler
+                                    }
+                                </a>
+                            </li>
+                        }
+
 
                         @if (User.Identity?.IsAuthenticated == true)
                         {

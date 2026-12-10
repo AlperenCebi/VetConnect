@@ -313,25 +313,8 @@ public class VeterinarianAvailabilityService
             return ServiceResult.Success();
         }
 
-        TimeZoneInfo timeZone;
-
-        try
-        {
-            timeZone = TimeZoneInfo.FindSystemTimeZoneById(
-                veterinarian.Clinic.TimeZoneId);
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.ValidationError,
-                "Kliniğin saat dilimi bilgisi geçersiz.");
-        }
-        catch (InvalidTimeZoneException)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.ValidationError,
-                "Kliniğin saat dilimi bilgisi geçersiz.");
-        }
+        var timeZone = AppointmentService.ResolveClinicTimeZone(
+        veterinarian.Clinic.TimeZoneId);
 
         // Düzenlenen veya silinen vardiya dışındaki aktif vardiyalar.
         var otherAvailabilities = await _context

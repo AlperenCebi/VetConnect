@@ -218,6 +218,9 @@ builder.Services.AddScoped<ClinicService>();
 builder.Services.AddScoped<ServiceManagementService>();
 builder.Services.AddScoped<SpecialtyManagementService>();
 builder.Services.AddScoped<ClinicSeedService>();
+// Veteriner yönetimi servisi
+builder.Services.AddScoped<VeterinarianManagementService>();
+builder.Services.AddScoped<VeterinarianAvailabilityService>();
 
 // Tüm durum değiştiren MVC ve cookie tabanlı API isteklerinde (POST/PUT/DELETE) anti-forgery
 // token kontrolünü otomatik uygulayarak CSRF açıklarını kapatıyoruz.

@@ -1,0 +1,170 @@
+﻿@model VetConnect.Web.ViewModels.Veterinarian.VeterinarianDisplayViewModel
+
+@using VetConnect.Web.Security
+
+@{
+    ViewData["Title"] = "Veteriner Detayları";
+
+    bool isAdmin = User.IsInRole(AppRoles.Admin);
+}
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success" role="status">
+        @TempData["SuccessMessage"]
+    </div>
+}
+
+<h1 class="fw-bold mb-2">Veteriner Detayları</h1>
+
+<p class="text-muted mb-4">
+    Veteriner hekime ait bilgileri inceleyebilirsiniz.
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <div class="d-flex flex-wrap
+            justify-content-between align-items-center">
+
+            <div>
+                <h3 class="fw-bold">@Model.FullName</h3>
+
+                <p class="text-muted">
+                    @(string.IsNullOrWhiteSpace(Model.Title)
+                        ? "Veteriner Hekim"
+                        : Model.Title)
+                </p>
+            </div>
+
+            @if (isAdmin)
+            {
+                if (Model.IsActive)
+                {
+                    <span class="badge bg-success">
+                        Aktif
+                    </span>
+                }
+                else
+                {
+                    <span class="badge bg-secondary">
+                        Pasif
+                    </span>
+                }
+            }
+
+        </div>
+
+        <hr />
+
+        <h5>Görev Yaptığı Klinik</h5>
+
+        <p>@Model.ClinicName</p>
+
+        @if (!string.IsNullOrWhiteSpace(Model.LicenseNumber))
+        {
+            <h5>Ruhsat Numarası</h5>
+
+            <p>@Model.LicenseNumber</p>
+        }
+
+        <h5>Biyografi</h5>
+
+        <p>
+            @(string.IsNullOrWhiteSpace(Model.Biography)
+                ? "Biyografi bilgisi bulunmamaktadır."
+                : Model.Biography)
+        </p>
+
+        
+        <hr />
+
+        <h5>Uzmanlık Alanları</h5>
+
+        @if (Model.SpecialtyNames.Count == 0)
+        {
+            <p class="text-muted">
+                Henüz uzmanlık alanı atanmamıştır.
+            </p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var specialty in Model.SpecialtyNames)
+                {
+                    <li>@specialty</li>
+                }
+            </ul>
+        }
+
+        <hr />
+
+        <h5>Sunduğu Hizmetler</h5>
+
+        @if (Model.ServiceNames.Count == 0)
+        {
+            <p class="text-muted">
+                Henüz hizmet atanmamıştır.
+            </p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var service in Model.ServiceNames)
+                {
+                    <li>@service</li>
+                }
+            </ul>
+        }
+
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                Listeye Dön
+            </a>
+
+            <a asp-controller="VeterinarianAvailability"
+               asp-action="Index"
+               asp-route-id="@Model.Id"
+               class="btn btn-outline-primary">
+                Müsaitlik Saatleri
+            </a>
+
+            @if (isAdmin)
+            {
+                <a asp-action="Edit"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-primary">
+                    Düzenle
+                </a>
+
+                <a asp-action="Specialties"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-primary">
+                    Uzmanlıkları Düzenle
+                </a>
+
+                <a asp-action="Services"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-primary">
+                    Hizmetleri Düzenle
+                </a>
+
+                @if (Model.IsActive)
+                {
+                    <a asp-action="Deactivate"
+                       asp-route-id="@Model.Id"
+                       class="btn btn-outline-danger">
+                        Pasifleştir
+                    </a>
+                }
+            }
+
+        </div>
+
+    </div>
+
+</div>

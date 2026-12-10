@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using VetConnect.Web.Data;
 using VetConnect.Web.Models.Entities;
 using System.ComponentModel.DataAnnotations;
@@ -93,7 +93,17 @@ public class ServiceManagementService
             }
         }
 
-        decimal price = model.Price.Value;
+        // Validator.ValidateObject doğrulamasından sonra da nullable alanları açık null
+        // kontrolüyle açarak CS8629 uyarısını güvenli biçimde gideriyoruz.
+        if (model.Price is not decimal price)
+        {
+            throw new ValidationException("Hizmet ücreti zorunludur.");
+        }
+
+        if (model.DurationMinutes is not int durationMinutes)
+        {
+            throw new ValidationException("Hizmet süresi zorunludur.");
+        }
 
         // Parasal değerlerde en fazla iki ondalık basamağa izin veriyoruz.
         if (decimal.Round(price, 2) != price)
@@ -107,7 +117,7 @@ public class ServiceManagementService
         service.ClinicId = clinic.Id;
         service.Name = serviceName;
         service.Description = model.Description?.Trim();
-        service.DurationMinutes = model.DurationMinutes.Value;
+        service.DurationMinutes = durationMinutes;
         service.Price = price;
         service.IsActive = true;
 
@@ -152,7 +162,15 @@ public class ServiceManagementService
             }
         }
 
-        decimal price = model.Price.Value;
+        if (model.Price is not decimal price)
+        {
+            throw new ValidationException("Hizmet ücreti zorunludur.");
+        }
+
+        if (model.DurationMinutes is not int durationMinutes)
+        {
+            throw new ValidationException("Hizmet süresi zorunludur.");
+        }
 
         if (decimal.Round(price, 2) != price)
         {
@@ -164,7 +182,7 @@ public class ServiceManagementService
         // yalnızca hizmetin güncel bilgilerini düzenliyoruz.
         service.Name = serviceName;
         service.Description = model.Description?.Trim();
-        service.DurationMinutes = model.DurationMinutes.Value;
+        service.DurationMinutes = durationMinutes;
         service.Price = price;
 
         _context.SaveChanges();

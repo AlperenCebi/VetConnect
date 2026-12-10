@@ -1,5 +1,6 @@
 @using Microsoft.AspNetCore.Identity
 @using VetConnect.Web.Models.Entities
+@using VetConnect.Web.Security
 @inject UserManager<ApplicationUser> UserManager
 
 @{
@@ -85,7 +86,7 @@
                             </a>
                         </li>
 
-                        @if (User.IsInRole("Admin") || User.IsInRole("Veterinarian") || User.IsInRole("Member"))
+                        @if (User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Veterinarian) || User.IsInRole(AppRoles.Member))
                         {
                             <li class="nav-item">
                                 <a class="nav-link"

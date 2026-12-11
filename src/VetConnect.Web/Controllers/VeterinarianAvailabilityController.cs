@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -236,8 +236,9 @@ public class VeterinarianAvailabilityController : Controller
 
         bool isEdit = availabilityId.HasValue;
 
-        if (isEdit && !page.Availabilities.Any(
-            a => a.Id == availabilityId.Value))
+        if (availabilityId is int existingAvailabilityId &&
+            !page.Availabilities.Any(
+                a => a.Id == existingAvailabilityId))
         {
             return NotFound();
         }
@@ -252,12 +253,12 @@ public class VeterinarianAvailabilityController : Controller
             {
                 ServiceResult result;
 
-                if (isEdit)
+                if (availabilityId is int editAvailabilityId)
                 {
                     result = await _availabilityService
                         .UpdateAvailabilityAsync(
                             User, id,
-                            availabilityId!.Value, model);
+                            editAvailabilityId, model);
                 }
                 else
                 {

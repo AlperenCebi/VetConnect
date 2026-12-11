@@ -1,4 +1,4 @@
-﻿
+
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -309,70 +309,68 @@ public class VeterinarianManagementService
                 "Bu işlem için yönetici yetkisi gerekiyor.");
         }
 
-        using var transaction =
-            _context.Database.BeginTransaction();
+        var distinctIds = selectedIds.Distinct().ToList();
 
-        var veterinarian = _context.Veterinarians
-            .SingleOrDefault(v => v.Id == id);
-
-        if (veterinarian == null)
+        return SqliteWriteTransactionHelper.Execute(_context, () =>
         {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Veteriner bulunamadı.");
-        }
+            var veterinarian = _context.Veterinarians
+                .SingleOrDefault(v => v.Id == id);
 
-        selectedIds = selectedIds.Distinct().ToList();
-
-        var validIds = _context.Specialties
-            .Where(s => selectedIds.Contains(s.Id))
-            .Select(s => s.Id)
-            .ToList();
-
-        if (validIds.Count != selectedIds.Count)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.ValidationError,
-                "Geçersiz uzmanlık alanı seçildi.");
-        }
-
-        var existingRelations = _context.VeterinarianSpecialties
-            .Where(vs => vs.VeterinarianId == id)
-            .ToList();
-
-        // Seçimi kaldırılan uzmanlıkları sil.
-        foreach (var relation in existingRelations)
-        {
-            if (!selectedIds.Contains(relation.SpecialtyId))
+            if (veterinarian == null)
             {
-                _context.VeterinarianSpecialties.Remove(relation);
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Veteriner bulunamadı.");
             }
-        }
 
-        // Yeni seçilen uzmanlıkları ekle.
-        foreach (int specialtyId in selectedIds)
-        {
-            bool alreadyExists = existingRelations.Any(
-                vs => vs.SpecialtyId == specialtyId);
+            var validIds = _context.Specialties
+                .Where(s => distinctIds.Contains(s.Id))
+                .Select(s => s.Id)
+                .ToList();
 
-            if (!alreadyExists)
+            if (validIds.Count != distinctIds.Count)
             {
-                VeterinarianSpecialty relation =
-                    new VeterinarianSpecialty
-                    {
-                        VeterinarianId = id,
-                        SpecialtyId = specialtyId
-                    };
-
-                _context.VeterinarianSpecialties.Add(relation);
+                return ServiceResult.Failure(
+                    ServiceStatusCode.ValidationError,
+                    "Geçersiz uzmanlık alanı seçildi.");
             }
-        }
 
-        _context.SaveChanges();
+            var existingRelations = _context.VeterinarianSpecialties
+                .Where(vs => vs.VeterinarianId == id)
+                .ToList();
 
-        transaction.Commit();
+            // Seçimi kaldırılan uzmanlıkları sil.
+            foreach (var relation in existingRelations)
+            {
+                if (!distinctIds.Contains(relation.SpecialtyId))
+                {
+                    _context.VeterinarianSpecialties.Remove(relation);
+                }
+            }
 
-        return ServiceResult.Success();
+            // Yeni seçilen uzmanlıkları ekle.
+            foreach (int specialtyId in distinctIds)
+            {
+                bool alreadyExists = existingRelations.Any(
+                    vs => vs.SpecialtyId == specialtyId);
+
+                if (!alreadyExists)
+                {
+                    VeterinarianSpecialty relation =
+                        new VeterinarianSpecialty
+                        {
+                            VeterinarianId = id,
+                            SpecialtyId = specialtyId
+                        };
+
+                    _context.VeterinarianSpecialties.Add(relation);
+                }
+            }
+
+            _context.SaveChanges();
+
+            return ServiceResult.Success();
+        });
     }
 
     // Veterinerin hizmet atama ekranını hazırlama.
@@ -454,100 +452,98 @@ public class VeterinarianManagementService
                 "Bu işlem için yönetici yetkisi gerekiyor.");
         }
 
-        using var transaction =
-            _context.Database.BeginTransaction();
+        var distinctIds = selectedIds.Distinct().ToList();
 
-        var veterinarian = _context.Veterinarians
-            .SingleOrDefault(v => v.Id == id);
-
-        if (veterinarian == null)
+        return SqliteWriteTransactionHelper.Execute(_context, () =>
         {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Veteriner bulunamadı.");
-        }
+            var veterinarian = _context.Veterinarians
+                .SingleOrDefault(v => v.Id == id);
 
-        selectedIds = selectedIds.Distinct().ToList();
-
-        var existingRelations = _context.VeterinarianServices
-            .Where(vs => vs.VeterinarianId == id)
-            .ToList();
-
-        var existingIds = existingRelations
-            .Select(vs => vs.ServiceId)
-            .ToList();
-
-        // Seçilen hizmetlerin geçerliliğini kontrol et.
-        var validIds = _context.Services
-            .Where(s =>
-                s.ClinicId == veterinarian.ClinicId &&
-                selectedIds.Contains(s.Id) &&
-                (s.IsActive || existingIds.Contains(s.Id)))
-            .Select(s => s.Id)
-            .ToList();
-
-        if (validIds.Count != selectedIds.Count)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.ValidationError,
-                "Geçersiz veya pasif hizmet seçildi.");
-        }
-
-        // Kaldırılmak istenen hizmetleri belirle.
-        var removedIds = existingIds
-            .Where(serviceId => !selectedIds.Contains(serviceId))
-            .ToList();
-
-        DateTime now = DateTime.UtcNow;
-
-        // Aktif randevuların etkilenmesini önle.
-        bool hasAppointments = _context.Appointments.Any(a =>
-            a.VeterinarianId == id &&
-            removedIds.Contains(a.ServiceId) &&
-            a.EndTimeUtc > now &&
-            (a.Status == AppointmentStatus.Pending ||
-             a.Status == AppointmentStatus.Approved));
-
-        if (hasAppointments)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Conflict,
-                "Bekleyen veya onaylanmış randevusu bulunan hizmetler kaldırılamaz.");
-        }
-
-        // Seçimi kaldırılan hizmet ilişkilerini sil.
-        foreach (var relation in existingRelations)
-        {
-            if (!selectedIds.Contains(relation.ServiceId))
+            if (veterinarian == null)
             {
-                _context.VeterinarianServices.Remove(relation);
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Veteriner bulunamadı.");
             }
-        }
 
-        // Yeni seçilen hizmetleri veterinere ata.
-        foreach (int serviceId in selectedIds)
-        {
-            bool alreadyExists = existingRelations.Any(
-                vs => vs.ServiceId == serviceId);
+            var existingRelations = _context.VeterinarianServices
+                .Where(vs => vs.VeterinarianId == id)
+                .ToList();
 
-            if (!alreadyExists)
+            var existingIds = existingRelations
+                .Select(vs => vs.ServiceId)
+                .ToList();
+
+            // Seçilen hizmetlerin geçerliliğini kontrol et.
+            var validIds = _context.Services
+                .Where(s =>
+                    s.ClinicId == veterinarian.ClinicId &&
+                    distinctIds.Contains(s.Id) &&
+                    (s.IsActive || existingIds.Contains(s.Id)))
+                .Select(s => s.Id)
+                .ToList();
+
+            if (validIds.Count != distinctIds.Count)
             {
-                VeterinarianService relation =
-                    new VeterinarianService
-                    {
-                        VeterinarianId = id,
-                        ServiceId = serviceId
-                    };
-
-                _context.VeterinarianServices.Add(relation);
+                return ServiceResult.Failure(
+                    ServiceStatusCode.ValidationError,
+                    "Geçersiz veya pasif hizmet seçildi.");
             }
-        }
 
-        _context.SaveChanges();
+            // Kaldırılmak istenen hizmetleri belirle.
+            var removedIds = existingIds
+                .Where(serviceId => !distinctIds.Contains(serviceId))
+                .ToList();
 
-        transaction.Commit();
+            DateTime now = DateTime.UtcNow;
 
-        return ServiceResult.Success();
+            // Aktif randevuların etkilenmesini önle.
+            bool hasAppointments = _context.Appointments.Any(a =>
+                a.VeterinarianId == id &&
+                removedIds.Contains(a.ServiceId) &&
+                a.EndTimeUtc > now &&
+                (a.Status == AppointmentStatus.Pending ||
+                 a.Status == AppointmentStatus.Approved));
+
+            if (hasAppointments)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.Conflict,
+                    "Bekleyen veya onaylanmış randevusu bulunan hizmetler kaldırılamaz.");
+            }
+
+            // Seçimi kaldırılan hizmet ilişkilerini sil.
+            foreach (var relation in existingRelations)
+            {
+                if (!distinctIds.Contains(relation.ServiceId))
+                {
+                    _context.VeterinarianServices.Remove(relation);
+                }
+            }
+
+            // Yeni seçilen hizmetleri veterinere ata.
+            foreach (int serviceId in distinctIds)
+            {
+                bool alreadyExists = existingRelations.Any(
+                    vs => vs.ServiceId == serviceId);
+
+                if (!alreadyExists)
+                {
+                    VeterinarianService relation =
+                        new VeterinarianService
+                        {
+                            VeterinarianId = id,
+                            ServiceId = serviceId
+                        };
+
+                    _context.VeterinarianServices.Add(relation);
+                }
+            }
+
+            _context.SaveChanges();
+
+            return ServiceResult.Success();
+        });
     }
 
 }

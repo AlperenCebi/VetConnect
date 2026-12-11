@@ -465,6 +465,21 @@ public class PetManagementService
             return validationResult;
         }
 
+        if (model.BirthDate is DateOnly birthDate)
+        {
+            bool hasEarlierVaccinations =
+                await _context.VaccinationRecords.AnyAsync(
+                    v => v.PetId == id &&
+                         v.AdministeredDate < birthDate);
+
+            if (hasEarlierVaccinations)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.ValidationError,
+                    "Doğum tarihi, mevcut aşı kayıtlarının uygulama tarihinden sonra olamaz.");
+            }
+        }
+
         // Yalnızca düzenlenmesine izin verilen alanları güncelle.
         pet.Name = model.Name.Trim();
         pet.Species = model.Species.Trim();

@@ -1,0 +1,42 @@
+﻿@model VetConnect.Web.ViewModels.Vaccination.VaccinationFormViewModel
+
+@{
+    ViewData["Title"] = "Aşı Kaydı Düzenle";
+}
+
+<h1 class="fw-bold mb-2">
+    Aşı Kaydı Düzenle
+</h1>
+
+<p class="text-muted mb-4">
+    @Model.PetName isimli evcil hayvanın
+    aşı bilgilerini güncelleyebilirsiniz.
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <form asp-action="Edit"
+              asp-route-id="@Model.Id"
+              method="post">
+
+            <partial name="_VaccinationFormFields"
+                     model="Model" />
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Değişiklikleri Kaydet
+            </button>
+
+            <a asp-action="Details"
+               asp-route-id="@Model.Id"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>

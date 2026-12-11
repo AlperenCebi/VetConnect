@@ -1,0 +1,90 @@
+﻿@model VetConnect.Web.ViewModels.Vaccination.VaccinationCreateViewModel
+
+@{
+    ViewData["Title"] = "Yeni Aşı Kaydı";
+}
+
+<h1 class="fw-bold mb-2">
+    Yeni Aşı Kaydı
+</h1>
+
+<p class="text-muted mb-4">
+    Uygulanan aşının bilgilerini giriniz.
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <form asp-action="Create" method="post">
+
+            <div class="mb-3">
+
+                <label asp-for="PetId"
+                       class="form-label"></label>
+
+                <select asp-for="PetId"
+                        asp-items="Model.Pets"
+                        class="form-select">
+
+                    <option value="">
+                        Evcil hayvan seçiniz
+                    </option>
+
+                </select>
+
+                <span asp-validation-for="PetId"
+                      class="text-danger"></span>
+
+            </div>
+
+            @if (Model.IsAdmin)
+            {
+                <div class="mb-3">
+
+                    <label asp-for="VeterinarianId"
+                           class="form-label"></label>
+
+                    <select asp-for="VeterinarianId"
+                            asp-items="Model.Veterinarians"
+                            class="form-select">
+
+                        <option value="">
+                            Belirtilmemiş / Dış klinik
+                        </option>
+
+                    </select>
+
+                    <span asp-validation-for="VeterinarianId"
+                          class="text-danger"></span>
+
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-info">
+                    Aşı kaydı kendi veteriner hesabınız adına
+                    oluşturulacaktır.
+                </div>
+            }
+
+            <hr />
+
+            <partial name="_VaccinationFormFields"
+                     model="Model" />
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Kaydet
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>

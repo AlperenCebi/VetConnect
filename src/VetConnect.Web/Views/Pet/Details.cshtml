@@ -1,4 +1,5 @@
-﻿@model VetConnect.Web.ViewModels.Pet.PetDisplayViewModel
+﻿@using VetConnect.Web.Security
+@model VetConnect.Web.ViewModels.Pet.PetDisplayViewModel
 
 @{
     ViewData["Title"] = "Evcil Hayvan Detayları";
@@ -93,6 +94,26 @@
                class="btn btn-outline-secondary">
                 Listeye Dön
             </a>
+            
+            <a asp-controller="Vaccination"
+               asp-action="Index"
+               asp-route-petId="@Model.Id"
+               class="btn btn-outline-primary">
+                Aşı Geçmişi
+            </a>
+
+            @if (Model.IsActive &&
+                (User.IsInRole(AppRoles.Admin) ||
+                 User.IsInRole(AppRoles.Veterinarian)))
+            {
+                <a asp-controller="Vaccination"
+                   asp-action="Create"
+                   asp-route-petId="@Model.Id"
+                   class="btn btn-outline-success">
+                    Aşı Ekle
+                </a>
+            }
+
 
             @if (Model.CanManage)
             {

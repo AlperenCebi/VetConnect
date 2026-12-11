@@ -147,6 +147,19 @@
                         }
 
 
+                        @if (User.IsInRole(AppRoles.Admin) ||
+                             User.IsInRole(AppRoles.Veterinarian) ||
+                             User.IsInRole(AppRoles.Member))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link"
+                                   asp-controller="Vaccination"
+                                   asp-action="Index">
+                                    Aşı Kayıtları
+                                </a>
+                            </li>
+                        }
+
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">

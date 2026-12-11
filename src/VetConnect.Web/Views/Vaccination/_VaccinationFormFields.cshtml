@@ -1,0 +1,79 @@
+﻿@model VetConnect.Web.ViewModels.Vaccination.VaccinationFormViewModel
+
+<div asp-validation-summary="All"
+     class="text-danger mb-3"></div>
+
+<div class="mb-3">
+
+    <label asp-for="VaccineName"
+           class="form-label"></label>
+
+    <input asp-for="VaccineName"
+           class="form-control"
+           placeholder="Karma, Kuduz, Lösemi..." />
+
+    <span asp-validation-for="VaccineName"
+          class="text-danger"></span>
+
+</div>
+
+<div class="row">
+
+    <div class="col-md-6 mb-3">
+
+        <label asp-for="AdministeredDate"
+               class="form-label"></label>
+
+        <input asp-for="AdministeredDate"
+               type="date"
+               asp-format="{0:yyyy-MM-dd}"
+               class="form-control" />
+
+        <span asp-validation-for="AdministeredDate"
+              class="text-danger"></span>
+
+    </div>
+
+    <div class="col-md-6 mb-3">
+
+        <label asp-for="NextDueDate"
+               class="form-label"></label>
+
+        <input asp-for="NextDueDate"
+               type="date"
+               asp-format="{0:yyyy-MM-dd}"
+               class="form-control" />
+
+        <span asp-validation-for="NextDueDate"
+              class="text-danger"></span>
+
+    </div>
+
+</div>
+
+<div class="mb-3">
+
+    <label asp-for="BatchNumber"
+           class="form-label"></label>
+
+    <input asp-for="BatchNumber"
+           class="form-control" />
+
+    <span asp-validation-for="BatchNumber"
+          class="text-danger"></span>
+
+</div>
+
+<div class="mb-3">
+
+    <label asp-for="Notes"
+           class="form-label"></label>
+
+    <textarea asp-for="Notes"
+              class="form-control"
+              rows="4"></textarea>
+
+    <span asp-validation-for="Notes"
+          class="text-danger"></span>
+
+</div>

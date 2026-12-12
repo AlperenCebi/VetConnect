@@ -602,6 +602,49 @@ public sealed class ScheduleConcurrencyIntegrityTests
         }
     }
 
+    // Senaryo 6B: Dış bağlantı SQLite yazma kilidini tutarken ClinicService.UpdateWorkingHours
+    // çağrıldığında kontrolsüz SqliteException (HTTP 500) yerine mevcut ValidationException
+    // sözleşmesi korunarak kullanıcı dostu Türkçe hata üretilmelidir.
+    [Fact]
+    public async Task Scenario6B_ClinicWorkingHours_UnderExternalWriteLock_ThrowsValidationInsteadOfUnhandledSqliteException()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"vc_clinic_busy_{Guid.NewGuid():N}.db");
+        var cs = $"Data Source={dbPath};Foreign Keys=True;Default Timeout=1";
+        try
+        {
+            _ = await SeedFreshDatabaseAsync(cs);
+
+            var hoursModel = new ClinicWorkingHoursEditViewModel();
+            foreach (var day in Enum.GetValues<DayOfWeek>())
+            {
+                hoursModel.WorkingHours.Add(new ClinicWorkingHourEditViewModel
+                {
+                    DayOfWeek = day,
+                    IsClosed = day == DayOfWeek.Sunday,
+                    OpenTime = day == DayOfWeek.Sunday ? null : new TimeOnly(9, 0),
+                    CloseTime = day == DayOfWeek.Sunday ? null : new TimeOnly(18, 0)
+                });
+            }
+
+            await using var blockerConn = new SqliteConnection(cs);
+            await blockerConn.OpenAsync();
+            await using var blockerTx = blockerConn.BeginTransaction(System.Data.IsolationLevel.Serializable, deferred: false);
+
+            await using var db = CreateDb(cs);
+            var clinicSvc = new ClinicService(db);
+
+            var ex = Assert.Throws<System.ComponentModel.DataAnnotations.ValidationException>(
+                () => clinicSvc.UpdateWorkingHours(hoursModel));
+            Assert.Contains("yoğun", ex.Message, StringComparison.OrdinalIgnoreCase);
+
+            await blockerTx.RollbackAsync();
+        }
+        finally
+        {
+            CleanupDb(dbPath);
+        }
+    }
+
     // Senaryo 5 (10 Tur): Üye randevu alırken yönetici veteriner hesabını pasifleştirir.
     [Fact]
     public async Task Scenario5_BookingVsDeactivatingVeterinarian_TenRounds_NoUnhandledSqliteException()

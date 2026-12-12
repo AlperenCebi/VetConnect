@@ -39,9 +39,10 @@ public static class SqliteWriteTransactionHelper
 
                 if (connection is SqliteConnection sqliteConnection)
                 {
+                    var effectiveTimeoutMs = ResolveEffectiveBusyTimeoutMs(sqliteConnection, busyTimeoutMs);
                     await using (var pragmaCmd = sqliteConnection.CreateCommand())
                     {
-                        pragmaCmd.CommandText = $"PRAGMA busy_timeout = {busyTimeoutMs};";
+                        pragmaCmd.CommandText = $"PRAGMA busy_timeout = {effectiveTimeoutMs};";
                         await pragmaCmd.ExecuteNonQueryAsync(cancellationToken);
                     }
 
@@ -138,9 +139,10 @@ public static class SqliteWriteTransactionHelper
 
                 if (connection is SqliteConnection sqliteConnection)
                 {
+                    var effectiveTimeoutMs = ResolveEffectiveBusyTimeoutMs(sqliteConnection, busyTimeoutMs);
                     using (var pragmaCmd = sqliteConnection.CreateCommand())
                     {
-                        pragmaCmd.CommandText = $"PRAGMA busy_timeout = {busyTimeoutMs};";
+                        pragmaCmd.CommandText = $"PRAGMA busy_timeout = {effectiveTimeoutMs};";
                         pragmaCmd.ExecuteNonQuery();
                     }
 
@@ -209,6 +211,16 @@ public static class SqliteWriteTransactionHelper
         }
 
         return ServiceResult.Failure(ServiceStatusCode.Conflict, BusyErrorMessage);
+    }
+
+    private static int ResolveEffectiveBusyTimeoutMs(SqliteConnection connection, int requestedTimeoutMs)
+    {
+        if (connection.DefaultTimeout > 0)
+        {
+            return Math.Min(requestedTimeoutMs, connection.DefaultTimeout * 1000);
+        }
+
+        return requestedTimeoutMs;
     }
 
     private static bool IsContention(SqliteException ex) =>

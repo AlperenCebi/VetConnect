@@ -12,7 +12,7 @@ Bu belge, **Geliştirici A (Backend & Altyapı)** ile **Geliştirici B (Klinik, 
 
 ```text
 VetConnect/
-├── dotnet-tools.json                    # Yerel dotnet-ef (10.0.15) araç bildirimi
+├── dotnet-tools.json                    # Yerel dotnet-ef (10.0.16) araç bildirimi
 ├── VetConnect.slnx                      # .NET 10 çözüm dosyası
 ├── AGENTS.md                            # Ortak AI ajan ve ekip mühendislik kuralları
 ├── README.md                            # Proje özeti, REST API + MCP rehberi ve ER diyagramı
@@ -154,7 +154,7 @@ Görev 04 (REST API) ve Görev 05 (MCP) doğrudan aşağıdaki `IAppointmentServ
 
 ## 3. Veritabanı Şeması ve Entity Sözleşmesi
 
-Veritabanı sağlayıcısı **SQLite**, ORM **Entity Framework Core 10** (`10.0.15`) ve bağlantı dizesi `Foreign Keys=True` ile yapılandırılmıştır.
+Veritabanı sağlayıcısı **SQLite**, ORM **Entity Framework Core 10** (`10.0.16`) ve bağlantı dizesi `Foreign Keys=True` ile yapılandırılmıştır.
 
 ### Genel Tasarım Kararları
 

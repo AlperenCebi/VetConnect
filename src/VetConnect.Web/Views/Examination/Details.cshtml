@@ -1,0 +1,133 @@
+﻿@model VetConnect.Web.ViewModels.Examination.ExaminationDisplayViewModel
+
+@using VetConnect.Web.Models.Enums
+
+@{
+    ViewData["Title"] = "Muayene Detayları";
+
+    string statusText = Model.Status switch
+    {
+        AppointmentStatus.Pending => "Bekliyor",
+        AppointmentStatus.Approved => "Onaylandı",
+        AppointmentStatus.Completed => "Tamamlandı",
+        AppointmentStatus.Rejected => "Reddedildi",
+        AppointmentStatus.Cancelled => "İptal Edildi",
+        _ => "Bilinmiyor"
+    };
+}
+
+<h1 class="fw-bold mb-4">Muayene Detayları</h1>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success" role="status">
+        @TempData["SuccessMessage"]
+    </div>
+}
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <div class="d-flex justify-content-between
+            align-items-center">
+
+            <h3 class="fw-bold">@Model.PetName</h3>
+
+            <span class="badge bg-secondary">
+                @statusText
+            </span>
+
+        </div>
+
+        <hr />
+
+        <dl class="row">
+
+            <dt class="col-sm-4">Hayvan Sahibi</dt>
+            <dd class="col-sm-8">@Model.OwnerName</dd>
+
+            <dt class="col-sm-4">Veteriner</dt>
+            <dd class="col-sm-8">@Model.VeterinarianName</dd>
+
+            <dt class="col-sm-4">Hizmet</dt>
+            <dd class="col-sm-8">@Model.ServiceName</dd>
+
+            <dt class="col-sm-4">Randevu Tarihi</dt>
+            <dd class="col-sm-8">
+                @Model.StartTimeLocal.ToString("dd.MM.yyyy HH:mm")
+            </dd>
+
+        </dl>
+
+        <hr />
+
+        @if (!Model.HasExamination)
+        {
+            <div class="alert alert-info">
+                Bu randevuya henüz muayene bilgisi girilmemiştir.
+            </div>
+        }
+
+        <h5 class="fw-bold">Muayene Notları</h5>
+
+        <p style="white-space: pre-wrap;">
+            @(string.IsNullOrWhiteSpace(Model.ExaminationNotes)
+                ? "Henüz bilgi girilmemiş."
+                : Model.ExaminationNotes)
+        </p>
+
+        <hr />
+
+        <h5 class="fw-bold">Tanı</h5>
+
+        <p style="white-space: pre-wrap;">
+            @(string.IsNullOrWhiteSpace(Model.Diagnosis)
+                ? "Henüz tanı girilmemiş."
+                : Model.Diagnosis)
+        </p>
+
+        <hr />
+
+        <h5 class="fw-bold">Tedavi Planı</h5>
+
+        <p style="white-space: pre-wrap;">
+            @(string.IsNullOrWhiteSpace(Model.TreatmentPlan)
+                ? "Henüz tedavi planı girilmemiş."
+                : Model.TreatmentPlan)
+        </p>
+
+        <hr />
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                Listeye Dön
+            </a>
+
+            <a asp-controller="Appointments"
+               asp-action="Details"
+               asp-route-id="@Model.AppointmentId"
+               class="btn btn-outline-primary">
+                Randevu Detayları
+            </a>
+
+            @if (Model.CanEdit)
+            {
+                <a asp-action="Edit"
+                   asp-route-id="@Model.AppointmentId"
+                   class="btn btn-primary">
+
+                    @(Model.HasExamination
+                        ? "Muayeneyi Düzenle"
+                        : "Muayene Bilgisi Gir")
+
+                </a>
+            }
+
+        </div>
+
+    </div>
+
+</div>

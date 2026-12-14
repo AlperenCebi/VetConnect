@@ -176,3 +176,34 @@ body {
             transform: none;
         }
 }
+/* Navbar düzenlemeleri */
+
+.vet-navbar .nav-link {
+    white-space: nowrap;
+}
+
+.vet-navbar .dropdown-menu {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px;
+    min-width: 200px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.12);
+}
+
+.vet-navbar .dropdown-item {
+    padding: 10px 14px;
+    border-radius: 5px;
+    color: #134e4a;
+    font-weight: 500;
+}
+
+    .vet-navbar .dropdown-item:hover,
+    .vet-navbar .dropdown-item:focus {
+        background-color: #ccfbf1;
+        color: #134e4a;
+    }
+
+.vet-navbar .navbar-brand,
+.vet-navbar .btn {
+    white-space: nowrap;
+}

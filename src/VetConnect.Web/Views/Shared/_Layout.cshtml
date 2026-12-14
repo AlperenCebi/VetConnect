@@ -58,7 +58,10 @@
 
                 <div class="collapse navbar-collapse" id="vetConnectNavbar">
 
-                    <ul class="navbar-nav me-auto ms-lg-4">
+                    
+                    <ul class="navbar-nav me-auto mb-2 mb-xl-0">
+
+                        <!-- Ana Sayfa -->
                         <li class="nav-item">
                             <a class="nav-link"
                                asp-area=""
@@ -68,105 +71,148 @@
                             </a>
                         </li>
 
-                        <li class="nav-item">
-                            <a class="nav-link"
-                               asp-area=""
-                               asp-controller="Clinic"
-                               asp-action="Index">
+                        <!-- Klinik Açılır Menüsü -->
+                        <li class="nav-item dropdown">
+
+                            <a class="nav-link dropdown-toggle"
+                               href="#"
+                               role="button"
+                               data-bs-toggle="dropdown"
+                               aria-expanded="false">
                                 Klinik
                             </a>
+
+                            <ul class="dropdown-menu">
+
+                                <li>
+                                    <a class="dropdown-item"
+                                       asp-controller="Clinic"
+                                       asp-action="Index">
+                                        Klinik Bilgileri
+                                    </a>
+                                </li>
+
+                                <li>
+                                    <a class="dropdown-item"
+                                       asp-controller="Service"
+                                       asp-action="Index">
+                                        Hizmetler
+                                    </a>
+                                </li>
+
+                                @if (User.IsInRole(AppRoles.Admin) ||
+                                     User.IsInRole(AppRoles.Veterinarian) ||
+                                     User.IsInRole(AppRoles.Member))
+                                {
+                                    <li>
+                                        <hr class="dropdown-divider" />
+                                    </li>
+
+                                    <li>
+                                        <a class="dropdown-item"
+                                           asp-controller="Specialty"
+                                           asp-action="Index">
+                                            Uzmanlıklar
+                                        </a>
+                                    </li>
+
+                                    <li>
+                                        <a class="dropdown-item"
+                                           asp-controller="Veterinarian"
+                                           asp-action="Index">
+
+                                            @if (User.IsInRole(AppRoles.Veterinarian) &&
+                                                 !User.IsInRole(AppRoles.Admin))
+                                            {
+                                                @:Profilim
+                                            }
+                                            else
+                                            {
+                                                @:Veterinerler
+                                            }
+
+                                        </a>
+                                    </li>
+                                }
+
+                            </ul>
+
                         </li>
 
-                        <li class="nav-item">
-                            <a class="nav-link"
-                               asp-area=""
-                               asp-controller="Service"
-                               asp-action="Index">
-                                Hizmetler
-                            </a>
-                        </li>
-
-                        @if (User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Veterinarian) || User.IsInRole(AppRoles.Member))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link"
-                                   asp-controller="Specialty"
-                                   asp-action="Index">
-                                    Uzmanlıklar
-                                </a>
-                            </li>
-                        }
-
-                        
+                        <!-- Hasta Takibi Açılır Menüsü -->
                         @if (User.IsInRole(AppRoles.Admin) ||
                              User.IsInRole(AppRoles.Veterinarian) ||
                              User.IsInRole(AppRoles.Member))
                         {
-                            <li class="nav-item">
-                                <a class="nav-link"
-                                   asp-controller="Veterinarian"
-                                   asp-action="Index">
-                                    @if (User.IsInRole(AppRoles.Veterinarian) &&
-                                         !User.IsInRole(AppRoles.Admin))
-                                    {
-                                        @:Profilim
-                                    }
-                                    else
-                                    {
-                                        @:Veterinerler
-                                    }
+                            <li class="nav-item dropdown">
+
+                                <a class="nav-link dropdown-toggle"
+                                   href="#"
+                                   role="button"
+                                   data-bs-toggle="dropdown"
+                                   aria-expanded="false">
+                                    Hasta Takibi
                                 </a>
+
+                                <ul class="dropdown-menu">
+
+                                    <li>
+                                        <a class="dropdown-item"
+                                           asp-controller="Pet"
+                                           asp-action="Index">
+
+                                            @if (User.IsInRole(AppRoles.Admin))
+                                            {
+                                                @:Evcil Hayvanlar
+                                            }
+                                            else if (User.IsInRole(AppRoles.Member))
+                                            {
+                                                @:Hayvanlarım
+                                            }
+                                            else
+                                            {
+                                                @:Hastalarım
+                                            }
+
+                                        </a>
+                                    </li>
+
+                                    <li>
+                                        <a class="dropdown-item"
+                                           asp-controller="Vaccination"
+                                           asp-action="Index">
+                                            Aşı Kayıtları
+                                        </a>
+                                    </li>
+
+                                    <li>
+                                        <a class="dropdown-item"
+                                           asp-controller="Examination"
+                                           asp-action="Index">
+                                            Muayene Kayıtları
+                                        </a>
+                                    </li>
+
+                                </ul>
+
                             </li>
                         }
 
-                        
-                        @if (User.IsInRole(AppRoles.Admin) ||
-                             User.IsInRole(AppRoles.Veterinarian) ||
-                             User.IsInRole(AppRoles.Member))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link"
-                                   asp-controller="Pet"
-                                   asp-action="Index">
-
-                                    @if (User.IsInRole(AppRoles.Admin))
-                                    {
-                                        @:Evcil Hayvanlar
-                                    }
-                                    else if (User.IsInRole(AppRoles.Member))
-                                    {
-                                        @:Hayvanlarım
-                                    }
-                                    else
-                                    {
-                                        @:Hastalarım
-                                    }
-
-                                </a>
-                            </li>
-                        }
-
-
-                        @if (User.IsInRole(AppRoles.Admin) ||
-                             User.IsInRole(AppRoles.Veterinarian) ||
-                             User.IsInRole(AppRoles.Member))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link"
-                                   asp-controller="Vaccination"
-                                   asp-action="Index">
-                                    Aşı Kayıtları
-                                </a>
-                            </li>
-                        }
-
+                        <!-- Randevular -->
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-controller="Appointments" asp-action="Index">Randevular</a>
+                                <a class="nav-link"
+                                   asp-area=""
+                                   asp-controller="Appointments"
+                                   asp-action="Index">
+                                    Randevular
+                                </a>
                             </li>
                         }
+
                     </ul>
+
                     <ul class="navbar-nav ms-lg-auto align-items-lg-center gap-2">
                         @if (User.Identity?.IsAuthenticated == true)
                         {

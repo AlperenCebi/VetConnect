@@ -490,8 +490,8 @@ Nihai arayüz tüm modüller birleştirildikten sonra son hâlini alacağı içi
 
 ## Otomatik Test Sonuçları
 
-- **Mevcut Durum (`dotnet test VetConnect.slnx`):** **95 / 95 geçti** (`0` hata, `0` uyarı, `0` bilinen NuGet güvenlik açığı).
-- **Kapsam:** Veritabanı şema/kısıt/migration testleri, Identity üyelik/lockout/aktif oturum/CSRF testleri, rol ve IDOR kaynak sahipliği matrisi, randevu çakışma + 10 turlu SQLite `BEGIN IMMEDIATE` eş zamanlılık ve kilit çakışması testleri, REST API + LINQ raporlama + OpenAPI testleri, gerçek `McpClient` + DNS rebinding Host/Origin testleri, 10 adımlı katmanlar arası bütünleşik test, Klinik/Çalışma Saatleri/Hizmet/Uzmanlık/Veteriner/Eşleştirme/Müsaitlik fonksiyonel ve yetkilendirme testleri.
+- **Mevcut Durum (`dotnet test VetConnect.slnx`):** **114 / 114 geçti** (`0` hata, `0` uyarı, `0` bilinen NuGet güvenlik açığı).
+- **Kapsam:** Veritabanı şema/kısıt/migration testleri, Identity üyelik/lockout/aktif oturum/CSRF testleri, rol ve IDOR kaynak sahipliği matrisi, randevu/hayvan/aşı çakışma + SQLite `BEGIN IMMEDIATE` eş zamanlılık ve kilit çakışması testleri, REST API + LINQ raporlama + OpenAPI testleri, gerçek `McpClient` + DNS rebinding Host/Origin testleri, 10 adımlı katmanlar arası bütünleşik test, Klinik/Çalışma Saatleri/Hizmet/Uzmanlık/Veteriner/Eşleştirme/Müsaitlik/Evcil Hayvan/Aşı fonksiyonel ve yetkilendirme testleri.
 
 ## Geliştirme Durumu
 
@@ -504,6 +504,6 @@ Nihai arayüz tüm modüller birleştirildikten sonra son hâlini alacağı içi
 - [x] Klinik bilgileri, haftalık çalışma saatleri, başlangıç klinik tohumlama, hizmet CRUD/pasifleştirme ve uzmanlık alanı CRUD modülleri `main` dalına entegre edildi (PR #1).
 - [x] Veteriner profil yönetimi, hizmet/uzmanlık eşleştirmeleri ve veteriner müsaitlik yönetimi `main` dalına entegre edildi (PR #3).
 - [x] `.NET 10.0.16` güvenlik güncellemeleri (`CVE-2026-136581` / `CVE-2026-133289`), `SqliteWriteTransactionHelper` kilit dayanıklılığı ve 10 turlu eş zamanlılık testleri tamamlandı (PR #4).
-- [ ] Evcil hayvan CRUD ve aşı kayıtları CRUD (Geliştirici B `clinic` dalında geliştirdi, `main` PR entegrasyonu bekleniyor).
+- [x] Evcil hayvan yönetimi ve aşı kayıtları CRUD modülleri (doğum tarihi çapraz doğrulaması, 30 günlük yaklaşan aşı filtresi ve rol/sahiplik kontrolleri) `main` dalına entegre edildi (PR #6).
 - [ ] Muayene notları ve merkezi admin paneli (Geliştirici B — devam ediyor).
 - [ ] Nihai tam sistem entegrasyon testi, ekran görüntüleri ve SABİS teslim paketi.

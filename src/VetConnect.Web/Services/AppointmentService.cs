@@ -224,33 +224,34 @@ public sealed class AppointmentService : IAppointmentService
                 "Randevu oluşturmak için Üye veya Yönetici yetkisi gereklidir.");
         }
 
-        var pet = await _dbContext.Pets
-            .AsNoTracking()
-            .SingleOrDefaultAsync(p => p.Id == request.PetId, cancellationToken);
-
-        if (pet is null || !pet.IsActive)
-        {
-            return ServiceResult<AppointmentDetailsDto>.Failure(
-                ServiceStatusCode.NotFound,
-                "Seçilen aktif evcil hayvan bulunamadı.");
-        }
-
-        // Hayvanın giriş yapan kullanıcıya ait olup olmadığını merkezi sahiplik servisiyle doğruluyoruz.
-        // Böylece bir üye başka bir üyenin PetId değerini göndererek izinsiz randevu oluşturamaz.
-        if (!await _ownershipService.CanBookAppointmentForPetAsync(actor, pet.Id, cancellationToken))
-        {
-            return ServiceResult<AppointmentDetailsDto>.Failure(
-                ServiceStatusCode.Forbidden,
-                "Yalnızca kendi evcil hayvanlarınız için randevu oluşturabilirsiniz.");
-        }
-
         var requestedStartUtc = NormalizeToUtc(request.StartTimeUtc);
         var ownerNotes = NormalizeOptionalText(request.OwnerNotes, 500);
 
-        // Çakışma kontrolü ve INSERT işlemi veritabanı düzeyinde BEGIN IMMEDIATE transaction
-        // içinde atomik yürütülür; paralel gelen iki istekten yalnızca biri başarılı olur.
+        // Aktif hayvan/sahiplik doğrulaması, çakışma kontrolü ve INSERT işlemi veritabanı düzeyinde
+        // BEGIN IMMEDIATE transaction içinde atomik yürütülür; böylece eş zamanlı hayvan pasifleştirme
+        // veya paralel randevu isteklerinde pasif hayvana aktif randevu oluşması (TOCTOU) engellenir.
         var createdResult = await ExecuteSerializedWriteAsync(async ct =>
         {
+            var pet = await _dbContext.Pets
+                .AsNoTracking()
+                .SingleOrDefaultAsync(p => p.Id == request.PetId, ct);
+
+            if (pet is null || !pet.IsActive)
+            {
+                return ServiceResult<int>.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Seçilen aktif evcil hayvan bulunamadı.");
+            }
+
+            // Hayvanın giriş yapan kullanıcıya ait olup olmadığını merkezi sahiplik servisiyle doğruluyoruz.
+            // Böylece bir üye başka bir üyenin PetId değerini göndererek izinsiz randevu oluşturamaz.
+            if (!await _ownershipService.CanBookAppointmentForPetAsync(actor, pet.Id, ct))
+            {
+                return ServiceResult<int>.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Yalnızca kendi evcil hayvanlarınız için randevu oluşturabilirsiniz.");
+            }
+
             var validation = await ValidateScheduleAndConflictsAsync(
                 petId: pet.Id,
                 veterinarianId: request.VeterinarianId,

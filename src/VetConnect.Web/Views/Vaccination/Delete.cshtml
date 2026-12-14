@@ -1,0 +1,61 @@
+﻿@model VetConnect.Web.ViewModels.Vaccination.VaccinationDisplayViewModel
+
+@{
+    ViewData["Title"] = "Aşı Kaydı Sil";
+}
+
+<h1 class="fw-bold mb-4">
+    Aşı Kaydı Sil
+</h1>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <div class="alert alert-danger">
+            Bu aşı kaydını kalıcı olarak silmek
+            istediğinizden emin misiniz?
+            Bu işlem geri alınamaz.
+        </div>
+
+        <dl class="row">
+
+            <dt class="col-sm-4">Evcil Hayvan</dt>
+            <dd class="col-sm-8">@Model.PetName</dd>
+
+            <dt class="col-sm-4">Hayvan Sahibi</dt>
+            <dd class="col-sm-8">@Model.OwnerName</dd>
+
+            <dt class="col-sm-4">Aşı Adı</dt>
+            <dd class="col-sm-8">@Model.VaccineName</dd>
+
+            <dt class="col-sm-4">Uygulama Tarihi</dt>
+            <dd class="col-sm-8">
+                @Model.AdministeredDate.ToString("dd.MM.yyyy")
+            </dd>
+
+        </dl>
+
+        <form asp-action="Delete"
+              asp-route-id="@Model.Id"
+              method="post">
+
+            <div asp-validation-summary="All"
+                 class="text-danger mb-3"></div>
+
+            <button type="submit"
+                    class="btn btn-danger">
+                Evet, Sil
+            </button>
+
+            <a asp-action="Details"
+               asp-route-id="@Model.Id"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>

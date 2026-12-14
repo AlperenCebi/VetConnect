@@ -1,0 +1,99 @@
+﻿@model VetConnect.Web.ViewModels.Vaccination.VaccinationDisplayViewModel
+
+@{
+    ViewData["Title"] = "Aşı Detayları";
+}
+
+<h1 class="fw-bold mb-4">
+    Aşı Detayları
+</h1>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success" role="status">
+        @TempData["SuccessMessage"]
+    </div>
+}
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <h3 class="fw-bold">@Model.VaccineName</h3>
+
+        <hr />
+
+        <dl class="row">
+
+            <dt class="col-sm-4">Evcil Hayvan</dt>
+            <dd class="col-sm-8">@Model.PetName</dd>
+
+            <dt class="col-sm-4">Hayvan Sahibi</dt>
+            <dd class="col-sm-8">@Model.OwnerName</dd>
+
+            <dt class="col-sm-4">Veteriner</dt>
+            <dd class="col-sm-8">
+                @(Model.VeterinarianName
+                    ?? "Belirtilmemiş / Dış klinik")
+            </dd>
+
+            <dt class="col-sm-4">Aşı Adı</dt>
+            <dd class="col-sm-8">@Model.VaccineName</dd>
+
+            <dt class="col-sm-4">Uygulama Tarihi</dt>
+            <dd class="col-sm-8">
+                @Model.AdministeredDate.ToString("dd.MM.yyyy")
+            </dd>
+
+            <dt class="col-sm-4">Sonraki Aşı Tarihi</dt>
+            <dd class="col-sm-8">
+                @(Model.NextDueDate?.ToString("dd.MM.yyyy")
+                    ?? "Belirtilmemiş")
+            </dd>
+
+            <dt class="col-sm-4">Seri Numarası</dt>
+            <dd class="col-sm-8">
+                @(Model.BatchNumber ?? "Belirtilmemiş")
+            </dd>
+
+        </dl>
+
+        <hr />
+
+        <h5>Notlar</h5>
+
+        <p style="white-space: pre-wrap;">
+            @(string.IsNullOrWhiteSpace(Model.Notes)
+                ? "Not bulunmamaktadır."
+                : Model.Notes)
+        </p>
+
+        <hr />
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+                Listeye Dön
+            </a>
+
+            @if (Model.CanManage)
+            {
+                <a asp-action="Edit"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-primary">
+                    Düzenle
+                </a>
+
+                <a asp-action="Delete"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-danger">
+                    Sil
+                </a>
+            }
+
+        </div>
+
+    </div>
+
+</div>

@@ -233,7 +233,6 @@ public class VeterinarianAvailabilityController : Controller
         {
             return Forbid();
         }
-
         bool isEdit = availabilityId.HasValue;
 
         if (availabilityId is int existingAvailabilityId &&

@@ -1,0 +1,149 @@
+﻿@model List<VetConnect.Web.ViewModels.Pet.PetDisplayViewModel>
+
+@using VetConnect.Web.Security
+
+@{
+    bool isAdmin = User.IsInRole(AppRoles.Admin);
+    bool isMember = User.IsInRole(AppRoles.Member);
+    bool canCreate = isAdmin || isMember;
+
+    ViewData["Title"] = isAdmin
+        ? "Evcil Hayvan Yönetimi"
+        : isMember
+            ? "Evcil Hayvanlarım"
+            : "Hastalarım";
+}
+
+<div class="d-flex flex-wrap justify-content-between
+    align-items-center gap-3 mb-4">
+
+    <div>
+        <h1 class="fw-bold">@ViewData["Title"]</h1>
+
+        <p class="text-muted mb-0">
+            Evcil hayvan kayıtlarını görüntüleyebilirsiniz.
+        </p>
+    </div>
+
+    @if (canCreate)
+    {
+        <a asp-action="Create" class="btn btn-primary">
+            + Yeni Evcil Hayvan
+        </a>
+    }
+
+</div>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success" role="status">
+        @TempData["SuccessMessage"]
+    </div>
+}
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">
+        Görüntülenebilecek evcil hayvan kaydı bulunmamaktadır.
+    </div>
+}
+else
+{
+    <div class="row g-4">
+
+        @foreach (var pet in Model)
+        {
+            <div class="col-12 col-md-6 col-xl-4">
+
+                <div class="card shadow-sm h-100">
+
+                    <div class="card-body">
+
+                        <div class="d-flex justify-content-between
+                            align-items-center mb-3">
+
+                            <h4 class="fw-bold mb-0">
+                                @pet.Name
+                            </h4>
+
+                            @if (pet.IsActive)
+                            {
+                                <span class="badge bg-success">
+                                    Aktif
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">
+                                    Pasif
+                                </span>
+                            }
+
+                        </div>
+
+                        <p>
+                            <strong>Tür:</strong> @pet.Species
+                        </p>
+
+                        <p>
+                            <strong>Irk:</strong>
+                            @(pet.Breed ?? "Belirtilmemiş")
+                        </p>
+
+                        <p>
+                            <strong>Cinsiyet:</strong>
+                            @(pet.Gender ?? "Belirtilmemiş")
+                        </p>
+
+                        <p>
+                            <strong>Ağırlık:</strong>
+
+                            @(pet.WeightKg.HasValue
+                                ? pet.WeightKg.Value.ToString("0.##") + " kg"
+                                : "Belirtilmemiş")
+                        </p>
+
+                        <p>
+                            <strong>Sahibi:</strong>
+                            @pet.OwnerName
+                        </p>
+
+                        <hr />
+
+                        <div class="d-flex flex-wrap gap-2">
+
+                            <a asp-action="Details"
+                               asp-route-id="@pet.Id"
+                               class="btn btn-primary btn-sm">
+                                Detaylar
+                            </a>
+
+                            @if (pet.CanManage)
+                            {
+                                <a asp-action="Edit"
+                                   asp-route-id="@pet.Id"
+                                   class="btn btn-outline-primary btn-sm">
+                                    Düzenle
+                                </a>
+
+                                @if (pet.IsActive)
+                                {
+                                    <a asp-action="Deactivate"
+                                       asp-route-id="@pet.Id"
+                                       class="btn btn-outline-danger btn-sm">
+                                        Pasifleştir
+                                    </a>
+                                }
+                            }
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+        }
+
+    </div>
+}

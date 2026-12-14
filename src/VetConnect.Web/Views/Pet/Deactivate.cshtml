@@ -1,0 +1,67 @@
+﻿@model VetConnect.Web.ViewModels.Pet.PetDisplayViewModel
+
+@{
+    ViewData["Title"] = "Evcil Hayvan Pasifleştir";
+}
+
+<h1 class="fw-bold mb-4">
+    Evcil Hayvan Pasifleştir
+</h1>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <div class="alert alert-warning">
+
+            <strong>@Model.Name</strong> isimli evcil hayvanı
+            pasifleştirmek istediğinizden emin misiniz?
+
+        </div>
+
+        <dl class="row">
+
+            <dt class="col-sm-4">Hayvanın Adı</dt>
+            <dd class="col-sm-8">@Model.Name</dd>
+
+            <dt class="col-sm-4">Tür</dt>
+            <dd class="col-sm-8">@Model.Species</dd>
+
+            <dt class="col-sm-4">Hayvan Sahibi</dt>
+            <dd class="col-sm-8">@Model.OwnerName</dd>
+
+        </dl>
+
+        <p class="text-muted">
+            Hayvanın geçmiş randevu, aşı ve muayene
+            kayıtları silinmeyecektir.
+        </p>
+
+        <p class="text-muted">
+            Bekleyen veya onaylanmış devam eden ya da
+            gelecekteki randevular varsa bu işlem yapılamaz.
+        </p>
+
+        <form asp-action="Deactivate"
+              asp-route-id="@Model.Id"
+              method="post">
+
+            <div asp-validation-summary="All"
+                 class="text-danger mb-3"></div>
+
+            <button type="submit"
+                    class="btn btn-danger">
+                Evet, Pasifleştir
+            </button>
+
+            <a asp-action="Details"
+               asp-route-id="@Model.Id"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>

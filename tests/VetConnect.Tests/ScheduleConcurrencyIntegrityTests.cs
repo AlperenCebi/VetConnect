@@ -13,6 +13,7 @@ using VetConnect.Web.Models.Enums;
 using VetConnect.Web.Security;
 using VetConnect.Web.Services;
 using VetConnect.Web.ViewModels.Clinic;
+using VetConnect.Web.ViewModels.Vaccination;
 using VetConnect.Web.ViewModels.Veterinarian;
 
 namespace VetConnect.Tests;
@@ -771,6 +772,147 @@ public sealed class ScheduleConcurrencyIntegrityTests
             {
                 CleanupDb(dbPath);
             }
+        }
+    }
+
+    private static UserManager<ApplicationUser> CreateUserManager(ApplicationDbContext db)
+    {
+        var userStore = new UserStore<ApplicationUser, IdentityRole, ApplicationDbContext>(db);
+        return new UserManager<ApplicationUser>(
+            userStore,
+            Options.Create(new IdentityOptions()),
+            new PasswordHasher<ApplicationUser>(),
+            [],
+            [],
+            new UpperInvariantLookupNormalizer(),
+            new IdentityErrorDescriber(),
+            null!,
+            NullLogger<UserManager<ApplicationUser>>.Instance);
+    }
+
+    // Senaryo 7 (Deterministik): Hayvan pasifleştirme ile aşı kaydı oluşturma aynı anda çalıştığında
+    // kontrolsüz DbUpdateException / SqliteException oluşmamalı ve veri bütünlüğü korunmalıdır:
+    // hayvan pasifleştirildikten sonra yeni aşı eklenemez (veya önce aşı başarılı olup sonra pasifleştirilir).
+    [Fact]
+    public async Task Scenario7_DeactivatePetVsCreateVaccination_Deterministic_NoUnhandledSqliteException()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"vc_race_s7_{Guid.NewGuid():N}.db");
+        var cs = $"Data Source={dbPath};Foreign Keys=True;Default Timeout=2";
+        try
+        {
+            var seed = await SeedFreshDatabaseAsync(cs);
+            var selectDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var deactivateTask = Task.Run(async () =>
+            {
+                await using var db = CreateDb(cs, new PauseAfterFirstMatchingSelectInterceptor("FROM \"Appointments\"", selectDone, resume.Task));
+                using var userManager = CreateUserManager(db);
+                var petSvc = new PetManagementService(db, new ResourceOwnershipService(db), userManager);
+                return await petSvc.DeactivatePetAsync(Principal(seed.MemberId, AppRoles.Member), seed.PetId);
+            });
+
+            await selectDone.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var vaccTask = Task.Run(async () =>
+            {
+                await using var db = CreateDb(cs);
+                var vaccSvc = new VaccinationManagementService(db, new ResourceOwnershipService(db));
+                return await vaccSvc.CreateVaccinationAsync(
+                    Principal(seed.AdminId, AppRoles.Admin),
+                    new VaccinationCreateViewModel
+                    {
+                        PetId = seed.PetId,
+                        VeterinarianId = seed.VetId,
+                        VaccineName = "Kuduz Es Zamanli",
+                        AdministeredDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1))
+                    });
+            });
+
+            await Task.Delay(150);
+            resume.SetResult();
+
+            var deactivateRes = await deactivateTask;
+            var vaccRes = await vaccTask;
+
+            // Kontrolsüz exception olmadan her iki sonuç da kontrollü ServiceResult olmalıdır.
+            Assert.True(deactivateRes.Succeeded || deactivateRes.StatusCode == ServiceStatusCode.Conflict,
+                $"Beklenmeyen pasifleştirme sonucu: {deactivateRes.StatusCode} - {deactivateRes.ErrorMessage}");
+            Assert.True(
+                vaccRes.Succeeded || vaccRes.StatusCode is ServiceStatusCode.ValidationError or ServiceStatusCode.Conflict,
+                $"Beklenmeyen aşı sonucu: {vaccRes.StatusCode} - {vaccRes.ErrorMessage}");
+
+            await using var verifyDb = CreateDb(cs);
+            var pet = await verifyDb.Pets.SingleAsync(p => p.Id == seed.PetId);
+            if (deactivateRes.Succeeded)
+            {
+                Assert.False(pet.IsActive);
+            }
+        }
+        finally
+        {
+            CleanupDb(dbPath);
+        }
+    }
+
+    // Senaryo 8 (Deterministik): Üye hayvanını pasifleştirirken aynı anda randevu oluşturulursa
+    // kontrolsüz SQLite lock-upgrade hatası oluşmamalı ve aktif randevusu bulunan hayvan
+    // pasif duruma geçirilmemelidir.
+    [Fact]
+    public async Task Scenario8_DeactivatePetVsBookingAppointment_Deterministic_PreservesInvariant()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"vc_race_s8_{Guid.NewGuid():N}.db");
+        var cs = $"Data Source={dbPath};Foreign Keys=True;Default Timeout=2";
+        try
+        {
+            var seed = await SeedFreshDatabaseAsync(cs);
+            var selectDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var deactivateTask = Task.Run(async () =>
+            {
+                await using var db = CreateDb(cs, new PauseAfterFirstMatchingSelectInterceptor("FROM \"Appointments\"", selectDone, resume.Task));
+                using var userManager = CreateUserManager(db);
+                var petSvc = new PetManagementService(db, new ResourceOwnershipService(db), userManager);
+                return await petSvc.DeactivatePetAsync(Principal(seed.MemberId, AppRoles.Member), seed.PetId);
+            });
+
+            await selectDone.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var bookTask = Task.Run(async () =>
+            {
+                await using var db = CreateDb(cs);
+                var apptSvc = CreateAppointmentService(db);
+                return await apptSvc.CreateAppointmentAsync(
+                    Principal(seed.MemberId, AppRoles.Member),
+                    new CreateAppointmentRequest
+                    {
+                        PetId = seed.PetId,
+                        VeterinarianId = seed.VetId,
+                        ServiceId = seed.ServiceId,
+                        StartTimeUtc = seed.SlotStartUtc
+                    });
+            });
+
+            await Task.Delay(150);
+            resume.SetResult();
+
+            var deactivateRes = await deactivateTask;
+            var bookRes = await bookTask;
+
+            // Aynı hayvan için hem pasifleştirme hem aktif randevu aynı anda başarılı olamaz!
+            Assert.False(deactivateRes.Succeeded && bookRes.Succeeded,
+                "Veri bütünlüğü ihlali: Hem hayvan pasifleştirildi hem de aktif randevu oluşturuldu!");
+
+            await using var verifyDb = CreateDb(cs);
+            var pet = await verifyDb.Pets.SingleAsync(p => p.Id == seed.PetId);
+            var activeApptCount = await verifyDb.Appointments.CountAsync(a => a.PetId == seed.PetId);
+            Assert.False(!pet.IsActive && activeApptCount > 0,
+                "Veri bütünlüğü ihlali: Pasif hayvanın aktif randevusu oluştu!");
+        }
+        finally
+        {
+            CleanupDb(dbPath);
         }
     }
 }

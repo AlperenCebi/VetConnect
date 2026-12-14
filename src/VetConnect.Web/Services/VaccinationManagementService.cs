@@ -1,4 +1,4 @@
-﻿
+
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -200,129 +200,129 @@ public class VaccinationManagementService
                 "Oturum açmanız gerekiyor.");
         }
 
-        using var transaction =
-            await _context.Database.BeginTransactionAsync();
-
-        if (!await CanManageVaccinationsAsync(actor))
+        // Eş zamanlı hayvan pasifleştirme veya doğum tarihi güncellemelerine karşı
+        // aşı kaydı oluşturma işlemini BEGIN IMMEDIATE altında atomik yürütüyoruz.
+        return await SqliteWriteTransactionHelper.ExecuteAsync(_context, async _ =>
         {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Aşı kaydı oluşturma yetkiniz bulunmamaktadır.");
-        }
-
-        var validationResult = ValidateVaccination(model);
-
-        if (!validationResult.Succeeded)
-        {
-            return validationResult;
-        }
-
-        if (model.PetId is not int petId || petId <= 0)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.ValidationError,
-                "Geçerli bir evcil hayvan seçilmelidir.");
-        }
-
-        // Hayvanın mevcut ve aktif olduğunu kontrol et.
-        bool petExists = await _context.Pets.AnyAsync(
-            p => p.Id == petId && p.IsActive);
-
-        if (!petExists)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.ValidationError,
-                "Geçerli ve aktif bir evcil hayvan seçilmelidir.");
-        }
-
-        // Mevcut backend yetkilendirmesini kullan.
-        bool canRecord = await _ownershipService
-            .CanRecordVaccinationAsync(actor, petId);
-
-        if (!canRecord)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Bu evcil hayvana aşı kaydı ekleme yetkiniz yok.");
-        }
-
-        int? veterinarianId;
-
-        if (actor.IsInRole(AppRoles.Admin))
-        {
-            veterinarianId = model.VeterinarianId;
-
-            // Veteriner seçilmişse aktifliğini kontrol et.
-            if (veterinarianId.HasValue)
-            {
-                bool veterinarianExists =
-                    await _context.Veterinarians.AnyAsync(
-                        v => v.Id == veterinarianId.Value &&
-                             v.IsActive &&
-                             v.User.IsActive);
-
-                if (!veterinarianExists)
-                {
-                    return ServiceResult.Failure(
-                        ServiceStatusCode.ValidationError,
-                        "Geçerli ve aktif bir veteriner seçilmelidir.");
-                }
-            }
-        }
-        else
-        {
-            // Veteriner formdan gelen ID'yi kullanamaz.
-            veterinarianId = await _ownershipService
-                .GetCurrentVeterinarianIdAsync(actor);
-
-            if (!veterinarianId.HasValue)
+            if (!await CanManageVaccinationsAsync(actor))
             {
                 return ServiceResult.Failure(
                     ServiceStatusCode.Forbidden,
-                    "Aktif veteriner hesabı bulunamadı.");
+                    "Aşı kaydı oluşturma yetkiniz bulunmamaktadır.");
             }
-        }
 
-        var birthDateValidation = await ValidateBirthDateAsync(petId,model.AdministeredDate.GetValueOrDefault());
+            var validationResult = ValidateVaccination(model);
 
-        if (!birthDateValidation.Succeeded)
-        {
-            return birthDateValidation;
-        }
+            if (!validationResult.Succeeded)
+            {
+                return validationResult;
+            }
 
-        var vaccination = new VaccinationRecord
-        {
-            PetId = petId,
+            if (model.PetId is not int petId || petId <= 0)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.ValidationError,
+                    "Geçerli bir evcil hayvan seçilmelidir.");
+            }
 
-            VeterinarianId = veterinarianId,
+            // Hayvanın mevcut ve aktif olduğunu kontrol et.
+            bool petExists = await _context.Pets.AnyAsync(
+                p => p.Id == petId && p.IsActive);
 
-            VaccineName = model.VaccineName.Trim(),
+            if (!petExists)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.ValidationError,
+                    "Geçerli ve aktif bir evcil hayvan seçilmelidir.");
+            }
 
-            AdministeredDate =
-                model.AdministeredDate.GetValueOrDefault(),
+            // Mevcut backend yetkilendirmesini kullan.
+            bool canRecord = await _ownershipService
+                .CanRecordVaccinationAsync(actor, petId);
 
-            NextDueDate = model.NextDueDate,
+            if (!canRecord)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Bu evcil hayvana aşı kaydı ekleme yetkiniz yok.");
+            }
 
-            BatchNumber =
-                string.IsNullOrWhiteSpace(model.BatchNumber)
-                    ? null
-                    : model.BatchNumber.Trim(),
+            int? veterinarianId;
 
-            Notes =
-                string.IsNullOrWhiteSpace(model.Notes)
-                    ? null
-                    : model.Notes.Trim(),
+            if (actor.IsInRole(AppRoles.Admin))
+            {
+                veterinarianId = model.VeterinarianId;
 
-            CreatedAtUtc = DateTime.UtcNow
-        };
+                // Veteriner seçilmişse aktifliğini kontrol et.
+                if (veterinarianId.HasValue)
+                {
+                    bool veterinarianExists =
+                        await _context.Veterinarians.AnyAsync(
+                            v => v.Id == veterinarianId.Value &&
+                                 v.IsActive &&
+                                 v.User.IsActive);
 
-        _context.VaccinationRecords.Add(vaccination);
+                    if (!veterinarianExists)
+                    {
+                        return ServiceResult.Failure(
+                            ServiceStatusCode.ValidationError,
+                            "Geçerli ve aktif bir veteriner seçilmelidir.");
+                    }
+                }
+            }
+            else
+            {
+                // Veteriner formdan gelen ID'yi kullanamaz.
+                veterinarianId = await _ownershipService
+                    .GetCurrentVeterinarianIdAsync(actor);
 
-        await _context.SaveChangesAsync();
+                if (!veterinarianId.HasValue)
+                {
+                    return ServiceResult.Failure(
+                        ServiceStatusCode.Forbidden,
+                        "Aktif veteriner hesabı bulunamadı.");
+                }
+            }
 
-        await transaction.CommitAsync();
+            var birthDateValidation = await ValidateBirthDateAsync(petId, model.AdministeredDate.GetValueOrDefault());
 
-        return ServiceResult.Success();
+            if (!birthDateValidation.Succeeded)
+            {
+                return birthDateValidation;
+            }
+
+            var vaccination = new VaccinationRecord
+            {
+                PetId = petId,
+
+                VeterinarianId = veterinarianId,
+
+                VaccineName = model.VaccineName.Trim(),
+
+                AdministeredDate =
+                    model.AdministeredDate.GetValueOrDefault(),
+
+                NextDueDate = model.NextDueDate,
+
+                BatchNumber =
+                    string.IsNullOrWhiteSpace(model.BatchNumber)
+                        ? null
+                        : model.BatchNumber.Trim(),
+
+                Notes =
+                    string.IsNullOrWhiteSpace(model.Notes)
+                        ? null
+                        : model.Notes.Trim(),
+
+                CreatedAtUtc = DateTime.UtcNow
+            };
+
+            _context.VaccinationRecords.Add(vaccination);
+
+            await _context.SaveChangesAsync();
+
+            return ServiceResult.Success();
+        });
     }
     private async Task<IQueryable<VaccinationDisplayViewModel>>
         GetVisibleVaccinationsAsync(ClaimsPrincipal actor)
@@ -504,79 +504,77 @@ public class VaccinationManagementService
                 "Oturum açmanız gerekiyor.");
         }
 
-        using var transaction =
-            await _context.Database.BeginTransactionAsync();
-
-        if (!await CanManageVaccinationsAsync(actor))
+        return await SqliteWriteTransactionHelper.ExecuteAsync(_context, async _ =>
         {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Aşı düzenleme yetkiniz bulunmamaktadır.");
-        }
+            if (!await CanManageVaccinationsAsync(actor))
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Aşı düzenleme yetkiniz bulunmamaktadır.");
+            }
 
-        var existingModel = await GetVaccinationByIdAsync(
-            actor, id);
+            var existingModel = await GetVaccinationByIdAsync(
+                actor, id);
 
-        if (existingModel == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Aşı kaydı bulunamadı.");
-        }
+            if (existingModel == null)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Aşı kaydı bulunamadı.");
+            }
 
-        if (!existingModel.CanManage)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Bu aşı kaydını düzenleme yetkiniz yok.");
-        }
+            if (!existingModel.CanManage)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Bu aşı kaydını düzenleme yetkiniz yok.");
+            }
 
-        var validationResult = ValidateVaccination(model);
+            var validationResult = ValidateVaccination(model);
 
-        if (!validationResult.Succeeded)
-        {
-            return validationResult;
-        }
+            if (!validationResult.Succeeded)
+            {
+                return validationResult;
+            }
 
-        var vaccination = await _context.VaccinationRecords
-            .SingleOrDefaultAsync(v => v.Id == id);
+            var vaccination = await _context.VaccinationRecords
+                .SingleOrDefaultAsync(v => v.Id == id);
 
-        if (vaccination == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Aşı kaydı bulunamadı.");
-        }
+            if (vaccination == null)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Aşı kaydı bulunamadı.");
+            }
 
-        var birthDateValidation = await ValidateBirthDateAsync(vaccination.PetId,model.AdministeredDate.GetValueOrDefault());
+            var birthDateValidation = await ValidateBirthDateAsync(vaccination.PetId, model.AdministeredDate.GetValueOrDefault());
 
-        if (!birthDateValidation.Succeeded)
-        {
-            return birthDateValidation;
-        }
+            if (!birthDateValidation.Succeeded)
+            {
+                return birthDateValidation;
+            }
 
-        vaccination.VaccineName = model.VaccineName.Trim();
+            vaccination.VaccineName = model.VaccineName.Trim();
 
-        vaccination.AdministeredDate =
-            model.AdministeredDate.GetValueOrDefault();
+            vaccination.AdministeredDate =
+                model.AdministeredDate.GetValueOrDefault();
 
-        vaccination.NextDueDate = model.NextDueDate;
+            vaccination.NextDueDate = model.NextDueDate;
 
-        vaccination.BatchNumber =
-            string.IsNullOrWhiteSpace(model.BatchNumber)
-                ? null
-                : model.BatchNumber.Trim();
+            vaccination.BatchNumber =
+                string.IsNullOrWhiteSpace(model.BatchNumber)
+                    ? null
+                    : model.BatchNumber.Trim();
 
-        vaccination.Notes =
-            string.IsNullOrWhiteSpace(model.Notes)
-                ? null
-                : model.Notes.Trim();
+            vaccination.Notes =
+                string.IsNullOrWhiteSpace(model.Notes)
+                    ? null
+                    : model.Notes.Trim();
 
-        await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync();
 
-        await transaction.CommitAsync();
-
-        return ServiceResult.Success();
+            return ServiceResult.Success();
+        });
     }
 
     public async Task<ServiceResult> DeleteVaccinationAsync(
@@ -590,50 +588,48 @@ public class VaccinationManagementService
                 "Oturum açmanız gerekiyor.");
         }
 
-        using var transaction =
-            await _context.Database.BeginTransactionAsync();
-
-        if (!await CanManageVaccinationsAsync(actor))
+        return await SqliteWriteTransactionHelper.ExecuteAsync(_context, async _ =>
         {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Aşı silme yetkiniz bulunmamaktadır.");
-        }
+            if (!await CanManageVaccinationsAsync(actor))
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Aşı silme yetkiniz bulunmamaktadır.");
+            }
 
-        var existingModel = await GetVaccinationByIdAsync(
-            actor, id);
+            var existingModel = await GetVaccinationByIdAsync(
+                actor, id);
 
-        if (existingModel == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Aşı kaydı bulunamadı.");
-        }
+            if (existingModel == null)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Aşı kaydı bulunamadı.");
+            }
 
-        if (!existingModel.CanManage)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Bu aşı kaydını silme yetkiniz yok.");
-        }
+            if (!existingModel.CanManage)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Bu aşı kaydını silme yetkiniz yok.");
+            }
 
-        var vaccination = await _context.VaccinationRecords
-            .SingleOrDefaultAsync(v => v.Id == id);
+            var vaccination = await _context.VaccinationRecords
+                .SingleOrDefaultAsync(v => v.Id == id);
 
-        if (vaccination == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Aşı kaydı bulunamadı.");
-        }
+            if (vaccination == null)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Aşı kaydı bulunamadı.");
+            }
 
-        _context.VaccinationRecords.Remove(vaccination);
+            _context.VaccinationRecords.Remove(vaccination);
 
-        await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync();
 
-        await transaction.CommitAsync();
-
-        return ServiceResult.Success();
+            return ServiceResult.Success();
+        });
     }
     private async Task<ServiceResult> ValidateBirthDateAsync(
         int petId, DateOnly administeredDate)

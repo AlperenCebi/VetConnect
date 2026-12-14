@@ -1,4 +1,4 @@
-﻿
+
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
@@ -336,81 +336,81 @@ public class PetManagementService
                 "Kullanıcı bilgisi bulunamadı.");
         }
 
-        using var transaction =
-            await _context.Database.BeginTransactionAsync();
-
-        string? ownerId;
-
-        if (actor.IsInRole(AppRoles.Admin))
+        // SQLite yazma kilit çakışmalarını ve eş zamanlı mikroçip yarış koşullarını önlemek için
+        // doğrulama ve kayıt adımlarını BEGIN IMMEDIATE altında atomik yürütüyoruz.
+        return await SqliteWriteTransactionHelper.ExecuteAsync(_context, async _ =>
         {
-            ownerId = model.OwnerId;
-        }
-        else
-        {
-            // Member tarafından gönderilen OwnerId'ye güvenme.
-            ownerId = userId;
-        }
+            string? ownerId;
 
-        if (string.IsNullOrWhiteSpace(ownerId))
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.ValidationError,
-                "Hayvan sahibi seçilmelidir.");
-        }
+            if (actor.IsInRole(AppRoles.Admin))
+            {
+                ownerId = model.OwnerId;
+            }
+            else
+            {
+                // Member tarafından gönderilen OwnerId'ye güvenme.
+                ownerId = userId;
+            }
 
-        // Hayvan sahibinin aktif bir üye olduğunu doğrula.
-        var owner = await _userManager.FindByIdAsync(ownerId);
+            if (string.IsNullOrWhiteSpace(ownerId))
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.ValidationError,
+                    "Hayvan sahibi seçilmelidir.");
+            }
 
-        if (owner == null ||
-            !owner.IsActive ||
-            !await _userManager.IsInRoleAsync(
-                owner, AppRoles.Member))
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.ValidationError,
-                "Geçerli ve aktif bir üye hesabı seçilmelidir.");
-        }
+            // Hayvan sahibinin aktif bir üye olduğunu doğrula.
+            var owner = await _userManager.FindByIdAsync(ownerId);
 
-        var validationResult = await ValidatePetAsync(model);
+            if (owner == null ||
+                !owner.IsActive ||
+                !await _userManager.IsInRoleAsync(
+                    owner, AppRoles.Member))
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.ValidationError,
+                    "Geçerli ve aktif bir üye hesabı seçilmelidir.");
+            }
 
-        if (!validationResult.Succeeded)
-        {
-            return validationResult;
-        }
+            var validationResult = await ValidatePetAsync(model);
 
-        Pet pet = new Pet
-        {
-            OwnerId = owner.Id,
-            Name = model.Name.Trim(),
-            Species = model.Species.Trim(),
+            if (!validationResult.Succeeded)
+            {
+                return validationResult;
+            }
 
-            Breed = string.IsNullOrWhiteSpace(model.Breed)
-                ? null : model.Breed.Trim(),
+            Pet pet = new Pet
+            {
+                OwnerId = owner.Id,
+                Name = model.Name.Trim(),
+                Species = model.Species.Trim(),
 
-            Gender = string.IsNullOrWhiteSpace(model.Gender)
-                ? null : model.Gender.Trim(),
+                Breed = string.IsNullOrWhiteSpace(model.Breed)
+                    ? null : model.Breed.Trim(),
 
-            BirthDate = model.BirthDate,
-            WeightKg = model.WeightKg,
+                Gender = string.IsNullOrWhiteSpace(model.Gender)
+                    ? null : model.Gender.Trim(),
 
-            MicrochipNumber =
-                string.IsNullOrWhiteSpace(model.MicrochipNumber)
-                    ? null : model.MicrochipNumber.Trim(),
+                BirthDate = model.BirthDate,
+                WeightKg = model.WeightKg,
 
-            Notes = string.IsNullOrWhiteSpace(model.Notes)
-                ? null : model.Notes.Trim(),
+                MicrochipNumber =
+                    string.IsNullOrWhiteSpace(model.MicrochipNumber)
+                        ? null : model.MicrochipNumber.Trim(),
 
-            IsActive = true,
-            CreatedAtUtc = DateTime.UtcNow
-        };
+                Notes = string.IsNullOrWhiteSpace(model.Notes)
+                    ? null : model.Notes.Trim(),
 
-        _context.Pets.Add(pet);
+                IsActive = true,
+                CreatedAtUtc = DateTime.UtcNow
+            };
 
-        await _context.SaveChangesAsync();
+            _context.Pets.Add(pet);
 
-        await transaction.CommitAsync();
+            await _context.SaveChangesAsync();
 
-        return ServiceResult.Success();
+            return ServiceResult.Success();
+        });
     }
 
     // Mevcut evcil hayvan bilgilerini güncelle.
@@ -433,78 +433,77 @@ public class PetManagementService
                 "Evcil hayvan düzenleme yetkiniz bulunmamaktadır.");
         }
 
-        using var transaction =
-            await _context.Database.BeginTransactionAsync();
-
-        bool canManage = await _ownershipService
-            .CanManagePetAsync(actor, id);
-
-        if (!canManage)
+        // Doğum tarihi ile aşı kayıtları arasındaki tutarlılığı BEGIN IMMEDIATE altında koruyoruz.
+        return await SqliteWriteTransactionHelper.ExecuteAsync(_context, async _ =>
         {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Bu evcil hayvanı düzenleme yetkiniz yok.");
-        }
+            bool canManage = await _ownershipService
+                .CanManagePetAsync(actor, id);
 
-        var pet = await _context.Pets
-            .SingleOrDefaultAsync(p => p.Id == id);
-
-        if (pet == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Evcil hayvan bulunamadı.");
-        }
-
-        // Ortak veri doğrulama metodunu çalıştır.
-        var validationResult = await ValidatePetAsync(
-            model, id);
-
-        if (!validationResult.Succeeded)
-        {
-            return validationResult;
-        }
-
-        if (model.BirthDate is DateOnly birthDate)
-        {
-            bool hasEarlierVaccinations =
-                await _context.VaccinationRecords.AnyAsync(
-                    v => v.PetId == id &&
-                         v.AdministeredDate < birthDate);
-
-            if (hasEarlierVaccinations)
+            if (!canManage)
             {
                 return ServiceResult.Failure(
-                    ServiceStatusCode.ValidationError,
-                    "Doğum tarihi, mevcut aşı kayıtlarının uygulama tarihinden sonra olamaz.");
+                    ServiceStatusCode.Forbidden,
+                    "Bu evcil hayvanı düzenleme yetkiniz yok.");
             }
-        }
 
-        // Yalnızca düzenlenmesine izin verilen alanları güncelle.
-        pet.Name = model.Name.Trim();
-        pet.Species = model.Species.Trim();
+            var pet = await _context.Pets
+                .SingleOrDefaultAsync(p => p.Id == id);
 
-        pet.Breed = string.IsNullOrWhiteSpace(model.Breed)
-            ? null : model.Breed.Trim();
+            if (pet == null)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Evcil hayvan bulunamadı.");
+            }
 
-        pet.Gender = string.IsNullOrWhiteSpace(model.Gender)
-            ? null : model.Gender.Trim();
+            // Ortak veri doğrulama metodunu çalıştır.
+            var validationResult = await ValidatePetAsync(
+                model, id);
 
-        pet.BirthDate = model.BirthDate;
-        pet.WeightKg = model.WeightKg;
+            if (!validationResult.Succeeded)
+            {
+                return validationResult;
+            }
 
-        pet.MicrochipNumber =
-            string.IsNullOrWhiteSpace(model.MicrochipNumber)
-                ? null : model.MicrochipNumber.Trim();
+            if (model.BirthDate is DateOnly birthDate)
+            {
+                bool hasEarlierVaccinations =
+                    await _context.VaccinationRecords.AnyAsync(
+                        v => v.PetId == id &&
+                             v.AdministeredDate < birthDate);
 
-        pet.Notes = string.IsNullOrWhiteSpace(model.Notes)
-            ? null : model.Notes.Trim();
+                if (hasEarlierVaccinations)
+                {
+                    return ServiceResult.Failure(
+                        ServiceStatusCode.ValidationError,
+                        "Doğum tarihi, mevcut aşı kayıtlarının uygulama tarihinden sonra olamaz.");
+                }
+            }
 
-        await _context.SaveChangesAsync();
+            // Yalnızca düzenlenmesine izin verilen alanları güncelle.
+            pet.Name = model.Name.Trim();
+            pet.Species = model.Species.Trim();
 
-        await transaction.CommitAsync();
+            pet.Breed = string.IsNullOrWhiteSpace(model.Breed)
+                ? null : model.Breed.Trim();
 
-        return ServiceResult.Success();
+            pet.Gender = string.IsNullOrWhiteSpace(model.Gender)
+                ? null : model.Gender.Trim();
+
+            pet.BirthDate = model.BirthDate;
+            pet.WeightKg = model.WeightKg;
+
+            pet.MicrochipNumber =
+                string.IsNullOrWhiteSpace(model.MicrochipNumber)
+                    ? null : model.MicrochipNumber.Trim();
+
+            pet.Notes = string.IsNullOrWhiteSpace(model.Notes)
+                ? null : model.Notes.Trim();
+
+            await _context.SaveChangesAsync();
+
+            return ServiceResult.Success();
+        });
     }
 
     // Evcil hayvan kaydını pasifleştir.
@@ -526,61 +525,61 @@ public class PetManagementService
                 "Evcil hayvan pasifleştirme yetkiniz yok.");
         }
 
-        using var transaction =
-            await _context.Database.BeginTransactionAsync();
-
-        bool canManage = await _ownershipService
-            .CanManagePetAsync(actor, id);
-
-        if (!canManage)
+        // Eş zamanlı randevu veya aşı kaydı oluşturma sırasında pasif hayvanda aktif randevu
+        // kalması (TOCTOU) riskini önlemek için BEGIN IMMEDIATE altında atomik yürütüyoruz.
+        return await SqliteWriteTransactionHelper.ExecuteAsync(_context, async _ =>
         {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Bu evcil hayvanı pasifleştirme yetkiniz yok.");
-        }
+            bool canManage = await _ownershipService
+                .CanManagePetAsync(actor, id);
 
-        var pet = await _context.Pets
-            .SingleOrDefaultAsync(p => p.Id == id);
+            if (!canManage)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Bu evcil hayvanı pasifleştirme yetkiniz yok.");
+            }
 
-        if (pet == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Evcil hayvan bulunamadı.");
-        }
+            var pet = await _context.Pets
+                .SingleOrDefaultAsync(p => p.Id == id);
 
-        // Hayvan zaten pasifse tekrar işlem yapma.
-        if (!pet.IsActive)
-        {
+            if (pet == null)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Evcil hayvan bulunamadı.");
+            }
+
+            // Hayvan zaten pasifse tekrar işlem yapma.
+            if (!pet.IsActive)
+            {
+                return ServiceResult.Success();
+            }
+
+            DateTime now = DateTime.UtcNow;
+
+            // Devam eden ve gelecekteki aktif randevuları kontrol et.
+            bool hasActiveAppointments =
+                await _context.Appointments.AnyAsync(a =>
+                    a.PetId == id &&
+                    a.EndTimeUtc > now &&
+                    (a.Status == AppointmentStatus.Pending ||
+                     a.Status == AppointmentStatus.Approved));
+
+            if (hasActiveAppointments)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.Conflict,
+                    "Bekleyen veya onaylanmış randevusu bulunan " +
+                    "evcil hayvan pasifleştirilemez.");
+            }
+
+            // Kaydı silmeden pasifleştir.
+            pet.IsActive = false;
+
+            await _context.SaveChangesAsync();
+
             return ServiceResult.Success();
-        }
-
-        DateTime now = DateTime.UtcNow;
-
-        // Devam eden ve gelecekteki aktif randevuları kontrol et.
-        bool hasActiveAppointments =
-            await _context.Appointments.AnyAsync(a =>
-                a.PetId == id &&
-                a.EndTimeUtc > now &&
-                (a.Status == AppointmentStatus.Pending ||
-                 a.Status == AppointmentStatus.Approved));
-
-        if (hasActiveAppointments)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Conflict,
-                "Bekleyen veya onaylanmış randevusu bulunan " +
-                "evcil hayvan pasifleştirilemez.");
-        }
-
-        // Kaydı silmeden pasifleştir.
-        pet.IsActive = false;
-
-        await _context.SaveChangesAsync();
-
-        await transaction.CommitAsync();
-
-        return ServiceResult.Success();
+        });
     }
 
 }

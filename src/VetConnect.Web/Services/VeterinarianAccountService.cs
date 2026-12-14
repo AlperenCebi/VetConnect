@@ -223,39 +223,43 @@ public sealed class VeterinarianAccountService : IVeterinarianAccountService
             return authError;
         }
 
-        var veterinarian = await _dbContext.Veterinarians
-            .Include(v => v.User)
-            .SingleOrDefaultAsync(v => v.Id == veterinarianId, cancellationToken);
-
-        if (veterinarian is null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Veteriner kaydı bulunamadı.");
-        }
-
         // Geçmiş randevu ve aşı kayıtlarını korumak için veteriner kaydını fiziksel olarak
         // silmek yerine pasifleştiriyoruz ve aktif Veteriner rolünü kullanıcıdan kaldırıyoruz.
-        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-        veterinarian.IsActive = false;
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        if (await _userManager.IsInRoleAsync(veterinarian.User, AppRoles.Veterinarian))
-        {
-            var removeRoleResult = await _userManager.RemoveFromRoleAsync(veterinarian.User, AppRoles.Veterinarian);
-            if (!removeRoleResult.Succeeded)
+        // Okuma ve yazmayı tek BEGIN IMMEDIATE işlemi içinde tutarak eş zamanlı randevu
+        // oluşturma ile oluşabilecek SQLite kilit çakışmalarını güvenle yönetiyoruz.
+        return await SqliteWriteTransactionHelper.ExecuteAsync(
+            _dbContext,
+            async ct =>
             {
-                await transaction.RollbackAsync(cancellationToken);
-                return ServiceResult.Failure(
-                    ServiceStatusCode.ValidationError,
-                    "Veteriner rolü kullanıcıdan kaldırılamadı.",
-                    removeRoleResult.Errors.Select(e => e.Description));
-            }
-        }
+                var veterinarian = await _dbContext.Veterinarians
+                    .Include(v => v.User)
+                    .SingleOrDefaultAsync(v => v.Id == veterinarianId, ct);
 
-        await transaction.CommitAsync(cancellationToken);
-        return ServiceResult.Success();
+                if (veterinarian is null)
+                {
+                    return ServiceResult.Failure(
+                        ServiceStatusCode.NotFound,
+                        "Veteriner kaydı bulunamadı.");
+                }
+
+                veterinarian.IsActive = false;
+                await _dbContext.SaveChangesAsync(ct);
+
+                if (await _userManager.IsInRoleAsync(veterinarian.User, AppRoles.Veterinarian))
+                {
+                    var removeRoleResult = await _userManager.RemoveFromRoleAsync(veterinarian.User, AppRoles.Veterinarian);
+                    if (!removeRoleResult.Succeeded)
+                    {
+                        return ServiceResult.Failure(
+                            ServiceStatusCode.ValidationError,
+                            "Veteriner rolü kullanıcıdan kaldırılamadı.",
+                            removeRoleResult.Errors.Select(e => e.Description));
+                    }
+                }
+
+                return ServiceResult.Success();
+            },
+            cancellationToken);
     }
 
     private async Task EnsureVeterinarianRoleExistsAsync()

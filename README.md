@@ -23,8 +23,8 @@ Aynı iş kuralları (özellikle randevu çakışma kontrolü ve veri sahipliği
 ## Teknoloji Seti
 
 - **Framework & Dil:** ASP.NET Core MVC (.NET 10 LTS), C#
-- **Veri Erişimi & Veritabanı:** Entity Framework Core (`10.0.15`, Code First, Migrations, LINQ), SQLite
-- **Kimlik Doğrulama & Yetkilendirme:** ASP.NET Core Identity (`10.0.15`, rol bazlı yetkilendirme: `Admin`, `Veterinarian`, `Member`)
+- **Veri Erişimi & Veritabanı:** Entity Framework Core (`10.0.16`, Code First, Migrations, LINQ), SQLite
+- **Kimlik Doğrulama & Yetkilendirme:** ASP.NET Core Identity (`10.0.16`, rol bazlı yetkilendirme: `Admin`, `Veterinarian`, `Member`)
 - **MCP Entegrasyonu:** `ModelContextProtocol.AspNetCore` (`2.4.0`, Streamable HTTP `/mcp`), `@modelcontextprotocol/inspector`
 - **Ön Yüz:** Bootstrap 5, HTML5, CSS3, JavaScript, jQuery
 - **Test & Sürüm Kontrolü:** xUnit, `Microsoft.AspNetCore.Mvc.Testing`, Git, GitHub
@@ -202,7 +202,7 @@ erDiagram
 
 Tüm REST API uç noktaları `/api/` öneki altında konumlanır, doğrudan Entity yerine DTO döndürür, ortak servis katmanını (`IAppointmentService`, `IVeterinarianQueryService`, `IVaccinationQueryService`, `IReportService`) kullanır ve hata durumlarında RFC 7807 `ProblemDetails` üretir.
 
-> **OpenAPI (Yalnızca Development):** .NET 10 resmî `Microsoft.AspNetCore.OpenApi` (`10.0.15`) paketi ile geliştirme ortamında `/openapi/v1.json` şeması yayınlanır; `Production` ortamında güvenlik gereği kapalıdır.
+> **OpenAPI (Yalnızca Development):** .NET 10 resmî `Microsoft.AspNetCore.OpenApi` (`10.0.16`) paketi ile geliştirme ortamında `/openapi/v1.json` şeması yayınlanır; `Production` ortamında güvenlik gereği kapalıdır.
 
 ### Uç Nokta Özeti
 
@@ -490,8 +490,8 @@ Nihai arayüz tüm modüller birleştirildikten sonra son hâlini alacağı içi
 
 ## Otomatik Test Sonuçları
 
-- **Mevcut Durum (`dotnet test VetConnect.slnx`):** **67 / 67 geçti** (`0` hata, `0` uyarı).
-- **Kapsam:** Veritabanı şema/kısıt/migration testleri, Identity üyelik/lockout/aktif oturum/CSRF testleri, rol ve IDOR kaynak sahipliği matrisi, randevu çakışma + 10 turlu SQLite `BEGIN IMMEDIATE` eş zamanlılık testleri, REST API + LINQ raporlama + OpenAPI testleri, gerçek `McpClient` + DNS rebinding Host/Origin testleri, 10 adımlı katmanlar arası bütünleşik test, Klinik/Çalışma Saatleri/Hizmet/Uzmanlık fonksiyonel ve yetkilendirme testleri.
+- **Mevcut Durum (`dotnet test VetConnect.slnx`):** **95 / 95 geçti** (`0` hata, `0` uyarı, `0` bilinen NuGet güvenlik açığı).
+- **Kapsam:** Veritabanı şema/kısıt/migration testleri, Identity üyelik/lockout/aktif oturum/CSRF testleri, rol ve IDOR kaynak sahipliği matrisi, randevu çakışma + 10 turlu SQLite `BEGIN IMMEDIATE` eş zamanlılık ve kilit çakışması testleri, REST API + LINQ raporlama + OpenAPI testleri, gerçek `McpClient` + DNS rebinding Host/Origin testleri, 10 adımlı katmanlar arası bütünleşik test, Klinik/Çalışma Saatleri/Hizmet/Uzmanlık/Veteriner/Eşleştirme/Müsaitlik fonksiyonel ve yetkilendirme testleri.
 
 ## Geliştirme Durumu
 
@@ -501,6 +501,9 @@ Nihai arayüz tüm modüller birleştirildikten sonra son hâlini alacağı içi
 - [x] Ortak randevu yönetim motoru (`IAppointmentService`), çakışma algoritması, 15 dk adımlı uygun saat hesaplama, SQLite `BEGIN IMMEDIATE` eş zamanlılık kilidi, durum geçişleri ve MVC randevu ekranları tamamlandı.
 - [x] REST API uç noktaları (`/api/veterinarians`, `/api/appointments/*`, `/api/pets/{petId}/vaccinations/*`, `/api/reports/services`), DTO sözleşmeleri, LINQ raporlama, CSRF + ProblemDetails ve Development-only OpenAPI desteği tamamlandı.
 - [x] MCP sunucusu entegrasyonu (`ModelContextProtocol.AspNetCore 2.4.0`, Streamable HTTP `/mcp`, kimlik doğrulama + Host/Origin koruması, `uygun_saatler`, `asi_takvimi`, `randevu_olustur` araçları ve `@modelcontextprotocol/inspector` doğrulaması) tamamlandı.
-- [x] Klinik bilgileri, haftalık çalışma saatleri, başlangıç klinik tohumlama, hizmet CRUD/pasifleştirme ve uzmanlık alanı CRUD modülleri tamamlandı (PR #1).
-- [ ] Veteriner profil/uzmanlık/hizmet/müsaitlik yönetimi, evcil hayvan CRUD, aşı kayıtları CRUD, muayene notları ve merkezi admin paneli (Geliştirici B — devam ediyor).
+- [x] Klinik bilgileri, haftalık çalışma saatleri, başlangıç klinik tohumlama, hizmet CRUD/pasifleştirme ve uzmanlık alanı CRUD modülleri `main` dalına entegre edildi (PR #1).
+- [x] Veteriner profil yönetimi, hizmet/uzmanlık eşleştirmeleri ve veteriner müsaitlik yönetimi `main` dalına entegre edildi (PR #3).
+- [x] `.NET 10.0.16` güvenlik güncellemeleri (`CVE-2026-136581` / `CVE-2026-133289`), `SqliteWriteTransactionHelper` kilit dayanıklılığı ve 10 turlu eş zamanlılık testleri tamamlandı (PR #4).
+- [ ] Evcil hayvan CRUD ve aşı kayıtları CRUD (Geliştirici B `clinic` dalında geliştirdi, `main` PR entegrasyonu bekleniyor).
+- [ ] Muayene notları ve merkezi admin paneli (Geliştirici B — devam ediyor).
 - [ ] Nihai tam sistem entegrasyon testi, ekran görüntüleri ve SABİS teslim paketi.

@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -252,12 +252,12 @@ public class VeterinarianAvailabilityController : Controller
             {
                 ServiceResult result;
 
-                if (isEdit)
+                if (availabilityId is int editAvailabilityId)
                 {
                     result = await _availabilityService
                         .UpdateAvailabilityAsync(
                             User, id,
-                            availabilityId!.Value, model);
+                            editAvailabilityId, model);
                 }
                 else
                 {

@@ -1,4 +1,4 @@
-﻿
+
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
@@ -230,59 +230,69 @@ public class VeterinarianAvailabilityService
                 "Oturum açmanız gerekiyor.");
         }
 
-        using var transaction =
-            await _context.Database.BeginTransactionAsync();
-
-        // Merkezi sahiplik ve yetkilendirme kontrolü.
-        bool canManage = await _ownershipService
-            .CanManageVeterinarianAvailabilityAsync(
-                actor, veterinarianId);
-
-        if (!canManage)
+        // BEGIN IMMEDIATE + busy_timeout + sınırlı retry ile SQLite yazma kilit çakışmalarının
+        // kontrolsüz HTTP 500 hatasına dönüşmesini önlüyoruz.
+        return await SqliteWriteTransactionHelper.ExecuteAsync(_context, async ct =>
         {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Bu veterinerin müsaitliğini düzenleme yetkiniz yok.");
-        }
+            // Merkezi sahiplik ve yetkilendirme kontrolü.
+            bool canManage = await _ownershipService
+                .CanManageVeterinarianAvailabilityAsync(
+                    actor, veterinarianId, ct);
 
-        var veterinarian = await _context.Veterinarians
-            .Include(v => v.User)
-            .Include(v => v.Clinic)
-            .SingleOrDefaultAsync(v => v.Id == veterinarianId);
-
-        if (veterinarian == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Veteriner bulunamadı.");
-        }
-
-        // Ortak doğrulama metodunu çalıştır.
-        var validationResult = await ValidateAvailabilityAsync(
-            veterinarian, model);
-
-        if (!validationResult.Succeeded)
-        {
-            return validationResult;
-        }
-
-        VeterinarianAvailability availability =
-            new VeterinarianAvailability
+            if (!canManage)
             {
-                VeterinarianId = veterinarianId,
-                DayOfWeek = model.DayOfWeek!.Value,
-                StartTime = model.StartTime!.Value,
-                EndTime = model.EndTime!.Value,
-                IsAvailable = model.IsAvailable
-            };
+                return ServiceResult.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Bu veterinerin müsaitliğini düzenleme yetkiniz yok.");
+            }
 
-        _context.VeterinarianAvailabilities.Add(availability);
+            var veterinarian = await _context.Veterinarians
+                .Include(v => v.User)
+                .Include(v => v.Clinic)
+                .SingleOrDefaultAsync(v => v.Id == veterinarianId, ct);
 
-        await _context.SaveChangesAsync();
+            if (veterinarian == null)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Veteriner bulunamadı.");
+            }
 
-        await transaction.CommitAsync();
+            // Ortak doğrulama metodunu çalıştır.
+            var validationResult = await ValidateAvailabilityAsync(
+                veterinarian, model);
 
-        return ServiceResult.Success();
+            if (!validationResult.Succeeded)
+            {
+                return validationResult;
+            }
+
+            // Doğrulama sonrası da null-forgiving (!) yerine açık null kontrolüyle devam ediyoruz.
+            if (model.DayOfWeek is not DayOfWeek day ||
+                model.StartTime is not TimeOnly startTime ||
+                model.EndTime is not TimeOnly endTime)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.ValidationError,
+                    "Gün ve saat bilgileri zorunludur.");
+            }
+
+            VeterinarianAvailability availability =
+                new VeterinarianAvailability
+                {
+                    VeterinarianId = veterinarianId,
+                    DayOfWeek = day,
+                    StartTime = startTime,
+                    EndTime = endTime,
+                    IsAvailable = model.IsAvailable
+                };
+
+            _context.VeterinarianAvailabilities.Add(availability);
+
+            await _context.SaveChangesAsync(ct);
+
+            return ServiceResult.Success();
+        });
     }
 
     // Müsaitlik değişikliğinin mevcut randevulara etkisini kontrol et.
@@ -395,74 +405,81 @@ public class VeterinarianAvailabilityService
                 "Oturum açmanız gerekiyor.");
         }
 
-        using var transaction =
-            await _context.Database.BeginTransactionAsync();
-
-        bool canManage = await _ownershipService
-            .CanManageVeterinarianAvailabilityAsync(
-                actor, veterinarianId);
-
-        if (!canManage)
+        return await SqliteWriteTransactionHelper.ExecuteAsync(_context, async ct =>
         {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Bu veterinerin müsaitliğini düzenleme yetkiniz yok.");
-        }
+            bool canManage = await _ownershipService
+                .CanManageVeterinarianAvailabilityAsync(
+                    actor, veterinarianId, ct);
 
-        var veterinarian = await _context.Veterinarians
-            .Include(v => v.User)
-            .Include(v => v.Clinic)
-            .SingleOrDefaultAsync(v => v.Id == veterinarianId);
+            if (!canManage)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Bu veterinerin müsaitliğini düzenleme yetkiniz yok.");
+            }
 
-        if (veterinarian == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Veteriner bulunamadı.");
-        }
+            var veterinarian = await _context.Veterinarians
+                .Include(v => v.User)
+                .Include(v => v.Clinic)
+                .SingleOrDefaultAsync(v => v.Id == veterinarianId, ct);
 
-        var availability = await _context
-            .VeterinarianAvailabilities
-            .SingleOrDefaultAsync(a =>
-                a.Id == availabilityId &&
-                a.VeterinarianId == veterinarianId);
+            if (veterinarian == null)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Veteriner bulunamadı.");
+            }
 
-        if (availability == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Müsaitlik kaydı bulunamadı.");
-        }
+            var availability = await _context
+                .VeterinarianAvailabilities
+                .SingleOrDefaultAsync(a =>
+                    a.Id == availabilityId &&
+                    a.VeterinarianId == veterinarianId, ct);
 
-        // Gün, saat, klinik ve vardiya çakışma kontrolü.
-        var validationResult = await ValidateAvailabilityAsync(
-            veterinarian, model, availabilityId);
+            if (availability == null)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Müsaitlik kaydı bulunamadı.");
+            }
 
-        if (!validationResult.Succeeded)
-        {
-            return validationResult;
-        }
+            // Gün, saat, klinik ve vardiya çakışma kontrolü.
+            var validationResult = await ValidateAvailabilityAsync(
+                veterinarian, model, availabilityId);
 
-        // Mevcut randevuların etkilenmesini önle.
-        var appointmentResult =
-            await ValidateAppointmentProtectionAsync(
-                veterinarian, availability, model);
+            if (!validationResult.Succeeded)
+            {
+                return validationResult;
+            }
 
-        if (!appointmentResult.Succeeded)
-        {
-            return appointmentResult;
-        }
+            if (model.DayOfWeek is not DayOfWeek day ||
+                model.StartTime is not TimeOnly startTime ||
+                model.EndTime is not TimeOnly endTime)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.ValidationError,
+                    "Gün ve saat bilgileri zorunludur.");
+            }
 
-        availability.DayOfWeek = model.DayOfWeek!.Value;
-        availability.StartTime = model.StartTime!.Value;
-        availability.EndTime = model.EndTime!.Value;
-        availability.IsAvailable = model.IsAvailable;
+            // Mevcut randevuların etkilenmesini önle.
+            var appointmentResult =
+                await ValidateAppointmentProtectionAsync(
+                    veterinarian, availability, model);
 
-        await _context.SaveChangesAsync();
+            if (!appointmentResult.Succeeded)
+            {
+                return appointmentResult;
+            }
 
-        await transaction.CommitAsync();
+            availability.DayOfWeek = day;
+            availability.StartTime = startTime;
+            availability.EndTime = endTime;
+            availability.IsAvailable = model.IsAvailable;
 
-        return ServiceResult.Success();
+            await _context.SaveChangesAsync(ct);
+
+            return ServiceResult.Success();
+        });
     }
 
     // Veteriner müsaitlik kaydını silme.
@@ -478,62 +495,60 @@ public class VeterinarianAvailabilityService
                 "Oturum açmanız gerekiyor.");
         }
 
-        using var transaction =
-            await _context.Database.BeginTransactionAsync();
-
-        bool canManage = await _ownershipService
-            .CanManageVeterinarianAvailabilityAsync(
-                actor, veterinarianId);
-
-        if (!canManage)
+        return await SqliteWriteTransactionHelper.ExecuteAsync(_context, async ct =>
         {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Bu veterinerin müsaitliğini silme yetkiniz yok.");
-        }
+            bool canManage = await _ownershipService
+                .CanManageVeterinarianAvailabilityAsync(
+                    actor, veterinarianId, ct);
 
-        var veterinarian = await _context.Veterinarians
-            .Include(v => v.User)
-            .Include(v => v.Clinic)
-            .SingleOrDefaultAsync(v => v.Id == veterinarianId);
+            if (!canManage)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Bu veterinerin müsaitliğini silme yetkiniz yok.");
+            }
 
-        if (veterinarian == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Veteriner bulunamadı.");
-        }
+            var veterinarian = await _context.Veterinarians
+                .Include(v => v.User)
+                .Include(v => v.Clinic)
+                .SingleOrDefaultAsync(v => v.Id == veterinarianId, ct);
 
-        var availability = await _context
-            .VeterinarianAvailabilities
-            .SingleOrDefaultAsync(a =>
-                a.Id == availabilityId &&
-                a.VeterinarianId == veterinarianId);
+            if (veterinarian == null)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Veteriner bulunamadı.");
+            }
 
-        if (availability == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Müsaitlik kaydı bulunamadı.");
-        }
+            var availability = await _context
+                .VeterinarianAvailabilities
+                .SingleOrDefaultAsync(a =>
+                    a.Id == availabilityId &&
+                    a.VeterinarianId == veterinarianId, ct);
 
-        // Silme işleminin mevcut randevulara etkisini kontrol et.
-        var appointmentResult =
-            await ValidateAppointmentProtectionAsync(
-                veterinarian, availability);
+            if (availability == null)
+            {
+                return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Müsaitlik kaydı bulunamadı.");
+            }
 
-        if (!appointmentResult.Succeeded)
-        {
-            return appointmentResult;
-        }
+            // Silme işleminin mevcut randevulara etkisini kontrol et.
+            var appointmentResult =
+                await ValidateAppointmentProtectionAsync(
+                    veterinarian, availability);
 
-        _context.VeterinarianAvailabilities.Remove(availability);
+            if (!appointmentResult.Succeeded)
+            {
+                return appointmentResult;
+            }
 
-        await _context.SaveChangesAsync();
+            _context.VeterinarianAvailabilities.Remove(availability);
 
-        await transaction.CommitAsync();
+            await _context.SaveChangesAsync(ct);
 
-        return ServiceResult.Success();
+            return ServiceResult.Success();
+        });
     }
 
 }

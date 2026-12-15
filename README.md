@@ -6,11 +6,11 @@ VetConnect, Sakarya Üniversitesi **Web Programlama** dersi (2026–2027 Güz D�
 
 | Alan | Bilgi |
 |---|---|
-| **Üniversite / Ders** | Sakarya Üniversitesi — Web Programlama |
-| **Dönem** | 2026–2027 Güz |
-| **Ders Grubu** | `[Ders Grubu / Şube — eklenecek]` |
-| **Geliştirici A (Backend & Altyapı)** | `[Öğrenci 1 Ad Soyad — eklenecek]` — `[Öğrenci 1 Numara — eklenecek]` (GitHub: `AlperenCebi`) |
-| **Geliştirici B (Klinik & Arayüz Modülleri)** | `[Öğrenci 2 Ad Soyad — eklenecek]` — `[Öğrenci 2 Numara — eklenecek]` (GitHub: `[GitHub Kullanıcı Adı — eklenecek]`) |
+| **Üniversite / Bölüm** | Sakarya Üniversitesi — Bilgisayar Mühendisliği |
+| **Ders / Dönem** | Web Programlama — 2026–2027 Güz |
+| **Ders Grubu** | 2A |
+| **Geliştirici A (Backend & Altyapı)** | Alperen Çebi — `g231210084` (GitHub: `AlperenCebi`) |
+| **Geliştirici B (Klinik & Arayüz Modülleri)** | Ahmet Hakan Çoban — `g231210037` (GitHub: `AhmetHakan78`) |
 | **GitHub Deposu** | https://github.com/AlperenCebi/VetConnect |
 | **Proje İçi Hedef Tamamlanma / Resmî Teslim** | 16 Aralık 2026 / 18 Aralık 2026 |
 
@@ -486,7 +486,7 @@ Nihai arayüz tüm modüller birleştirildikten sonra son hâlini alacağı içi
 
 ### SABİS Teslim Kontrol Listesi
 
-- [ ] `README.md` içindeki `[Ders Grubu / Şube]`, `[Öğrenci 1/2 Ad Soyad & Numara]` ve `[GitHub Kullanıcı Adı]` alanları gerçek bilgilerle dolduruldu.
+- [x] `README.md` içindeki ders grubu, öğrenci ad/numara ve GitHub kullanıcı adı bilgileri gerçek verilerle dolduruldu.
 - [ ] Kalan Muayene Notları ve Merkezi Admin Paneli modülleri `main` dalında birleştirildi ve tüm otomatik testler (`0` hata, `0` uyarı) geçti.
 - [x] En az 20 commit ve en az 10 farklı günde geliştirme şartı gerçek Git geçmişiyle sağlandı.
 - [ ] Gizli bilgi/çerez/parola içermeyen gerçek ekran görüntüleri ve proje raporu SABİS teslim paketine (`bin/`, `obj/`, geçici `.db` ve yerel sırlar hariç tutularak) eklendi.

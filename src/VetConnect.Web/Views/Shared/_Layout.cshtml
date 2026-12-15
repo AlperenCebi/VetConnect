@@ -211,6 +211,17 @@
                             </li>
                         }
 
+                        @if (User.Identity?.IsAuthenticated == true && User.IsInRole(AppRoles.Admin))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link"
+                                   asp-controller="Admin"
+                                   asp-action="Index">
+                                    Yönetim
+                                </a>
+                            </li>
+                        }
+
                     </ul>
 
                     <ul class="navbar-nav ms-lg-auto align-items-lg-center gap-2">

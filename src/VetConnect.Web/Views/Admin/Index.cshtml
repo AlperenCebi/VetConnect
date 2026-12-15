@@ -1,0 +1,346 @@
+﻿@model VetConnect.Web.ViewModels.Admin.AdminDashboardViewModel
+
+@{
+    ViewData["Title"] = "Yönetim Paneli";
+}
+
+<h1 class="fw-bold mb-2">Yönetim Paneli</h1>
+
+<p class="text-muted mb-4">
+    Kliniğin genel durumunu görüntüleyin ve yönetim
+    işlemlerini tek bir ekran üzerinden gerçekleştirin.
+</p>
+
+<!-- Genel istatistikler -->
+<h2 class="h4 fw-bold mb-3">Genel Durum</h2>
+
+<div class="row g-3 mb-4">
+
+    <div class="col-sm-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Aktif Veterinerler</h6>
+                <h2 class="fw-bold text-success mb-0">
+                    @Model.ActiveVeterinarianCount
+                </h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Aktif Evcil Hayvanlar</h6>
+                <h2 class="fw-bold text-success mb-0">
+                    @Model.ActivePetCount
+                </h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Aktif Hizmetler</h6>
+                <h2 class="fw-bold text-success mb-0">
+                    @Model.ActiveServiceCount
+                </h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Toplam Randevular</h6>
+                <h2 class="fw-bold text-primary mb-0">
+                    @Model.TotalAppointmentCount
+                </h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Onay Bekleyen Randevular</h6>
+                <h2 class="fw-bold text-warning mb-0">
+                    @Model.PendingAppointmentCount
+                </h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Tamamlanan Randevular</h6>
+                <h2 class="fw-bold text-success mb-0">
+                    @Model.CompletedAppointmentCount
+                </h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card shadow-sm border-success">
+            <div class="card-body">
+                <h6 class="text-muted">
+                    Tamamlanan Randevuların Toplam Hizmet Ücreti
+                </h6>
+
+                <h2 class="fw-bold text-success">
+                    @Model.CompletedServicesFeeTotal.ToString("N2") ₺
+                </h2>
+
+                <small class="text-muted">
+                    Randevu oluşturulurken kaydedilen hizmet
+                    ücretleri esas alınmaktadır.
+                </small>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Yönetim bağlantıları -->
+<h2 class="h4 fw-bold mb-3">Yönetim İşlemleri</h2>
+
+<div class="row g-4">
+
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+
+                <h5 class="fw-bold">Klinik Yönetimi</h5>
+
+                <p class="text-muted">
+                    Klinik bilgilerini ve çalışma saatlerini yönetin.
+                </p>
+
+                <div class="d-grid gap-2 mt-auto">
+
+                    <a asp-controller="Clinic"
+                       asp-action="Edit"
+                       class="btn btn-outline-primary">
+                        Klinik Bilgileri
+                    </a>
+
+                    <a asp-controller="Clinic"
+                       asp-action="WorkingHours"
+                       class="btn btn-outline-primary">
+                        Çalışma Saatleri
+                    </a>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+
+                <h5 class="fw-bold">Hizmet Yönetimi</h5>
+
+                <p class="text-muted">
+                    Kliniğin hizmetlerini, sürelerini ve
+                    ücretlerini yönetin.
+                </p>
+
+                <a asp-controller="Service"
+                   asp-action="Index"
+                   class="btn btn-outline-primary mt-auto">
+                    Hizmetleri Yönet
+                </a>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+
+                <h5 class="fw-bold">Veteriner Yönetimi</h5>
+
+                <p class="text-muted">
+                    Veteriner hesaplarını, hizmet atamalarını
+                    ve müsaitliklerini yönetin.
+                </p>
+
+                <a asp-controller="Veterinarian"
+                   asp-action="Index"
+                   class="btn btn-outline-primary mt-auto">
+                    Veterinerleri Yönet
+                </a>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+
+                <h5 class="fw-bold">Uzmanlık Yönetimi</h5>
+
+                <p class="text-muted">
+                    Veteriner uzmanlık alanlarını yönetin.
+                </p>
+
+                <a asp-controller="Specialty"
+                   asp-action="Index"
+                   class="btn btn-outline-primary mt-auto">
+                    Uzmanlıkları Yönet
+                </a>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+
+                <h5 class="fw-bold">Evcil Hayvan Yönetimi</h5>
+
+                <p class="text-muted">
+                    Sistemde kayıtlı evcil hayvanları görüntüleyin
+                    ve yönetin.
+                </p>
+
+                <a asp-controller="Pet"
+                   asp-action="Index"
+                   class="btn btn-outline-primary mt-auto">
+                    Evcil Hayvanları Yönet
+                </a>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+
+                <h5 class="fw-bold">Aşı Kayıtları</h5>
+
+                <p class="text-muted">
+                    Aşı geçmişini ve yaklaşan aşıları takip edin.
+                </p>
+
+                <div class="d-grid gap-2 mt-auto">
+
+                    <a asp-controller="Vaccination"
+                       asp-action="Index"
+                       class="btn btn-outline-primary">
+                        Aşı Kayıtları
+                    </a>
+
+                    <a asp-controller="Vaccination"
+                       asp-action="Upcoming"
+                       class="btn btn-outline-primary">
+                        Yaklaşan Aşılar
+                    </a>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+
+                <h5 class="fw-bold">Randevu Yönetimi</h5>
+
+                <p class="text-muted">
+                    Kliniğin randevularını görüntüleyin ve yönetin.
+                </p>
+
+                <a asp-controller="Appointments"
+                   asp-action="Index"
+                   class="btn btn-outline-primary mt-auto">
+                    Randevuları Yönet
+                </a>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+
+                <h5 class="fw-bold">Muayene Kayıtları</h5>
+
+                <p class="text-muted">
+                    Hastaların muayene, tanı ve tedavi
+                    bilgilerini görüntüleyin.
+                </p>
+
+                <a asp-controller="Examination"
+                   asp-action="Index"
+                   class="btn btn-outline-primary mt-auto">
+                    Muayene Kayıtlarını Gör
+                </a>
+
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+
+                <h5 class="fw-bold">Hizmet Raporları</h5>
+
+                <p class="text-muted">
+                    Hizmet bazında randevu sayılarını ve
+                    toplam ücretleri inceleyin.
+                </p>
+
+                <a asp-controller="Admin"
+                   asp-action="Reports"
+                   class="btn btn-outline-primary mt-auto">
+                    Raporları Görüntüle
+                </a>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+
+                <h5 class="fw-bold">Kullanıcılar ve Roller</h5>
+
+                <p class="text-muted">
+                    Kayıtlı kullanıcıları, rollerini ve hesap
+                    durumlarını görüntüleyin.
+                </p>
+
+                <a asp-controller="Admin"
+                   asp-action="Users"
+                   class="btn btn-outline-primary mt-auto">
+                    Kullanıcıları Görüntüle
+                </a>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="mt-4">
+
+    <a asp-controller="Home"
+       asp-action="Index"
+       class="btn btn-outline-secondary">
+        Ana Sayfaya Dön
+    </a>
+
+</div>

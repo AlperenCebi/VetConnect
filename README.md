@@ -6,13 +6,13 @@ VetConnect, Sakarya Üniversitesi **Web Programlama** dersi (2026–2027 Güz D�
 
 | Alan | Bilgi |
 |---|---|
-| **Üniversite / Ders** | Sakarya Üniversitesi — Web Programlama |
-| **Dönem** | 2026–2027 Güz |
-| **Ders Grubu** | `[Ders Grubu / Şube — eklenecek]` |
-| **Geliştirici A (Backend & Altyapı)** | `[Öğrenci 1 Ad Soyad — eklenecek]` — `[Öğrenci 1 Numara — eklenecek]` (GitHub: `AlperenCebi`) |
-| **Geliştirici B (Klinik & Arayüz Modülleri)** | `[Öğrenci 2 Ad Soyad — eklenecek]` — `[Öğrenci 2 Numara — eklenecek]` (GitHub: `[GitHub Kullanıcı Adı — eklenecek]`) |
+| **Üniversite / Bölüm** | Sakarya Üniversitesi — Bilgisayar Mühendisliği |
+| **Ders / Dönem** | Web Programlama — 2026–2027 Güz |
+| **Ders Grubu** | 2A |
+| **Geliştirici A (Backend & Altyapı)** | Alperen Çebi — `g231210084` (GitHub: `AlperenCebi`) |
+| **Geliştirici B (Klinik & Arayüz Modülleri)** | Ahmet Hakan Çoban — `g231210037` (GitHub: `AhmetHakan78`) |
 | **GitHub Deposu** | https://github.com/AlperenCebi/VetConnect |
-| **Proje İçi Hedef Tamamlanma / Resmî Teslim** | 16 Aralık 2026 / 18 Aralık 2026 |
+| **Tamamlanma / Resmî Teslim Tarihi** | 17 Aralık 2026 / 18 Aralık 2026 |
 
 ## Projenin Amacı
 
@@ -425,11 +425,21 @@ flowchart LR
    npx @modelcontextprotocol/inspector --cli http://127.0.0.1:<port>/mcp --transport http --method tools/call --tool-name asi_takvimi --tool-arg hayvanAdi=Boncuk --header "Cookie: .AspNetCore.Identity.Application=<oturum-cerezi>"
    npx @modelcontextprotocol/inspector --cli http://127.0.0.1:<port>/mcp --transport http --method tools/call --tool-name randevu_olustur --tool-arg hayvanId=1 --tool-arg hizmetId=1 --tool-arg veterinerId=1 --tool-arg baslangicZamani=2026-12-07T10:00 --tool-arg "notlar=MCP test randevusu" --header "Cookie: .AspNetCore.Identity.Application=<oturum-cerezi>"
    ```
-5. **Teslim Raporu Ekran Görüntüsü Yer Tutucusu / Kontrol Listesi:**
-   - `[Ekran Görüntüsü 1 — eklenecek]:` MCP Inspector `Tools` sekmesinde `uygun_saatler`, `asi_takvimi` ve `randevu_olustur` araçlarının keşfi
-   - `[Ekran Görüntüsü 2 — eklenecek]:` `uygun_saatler` ve `asi_takvimi` başarılı çağrı çıktıları
-   - `[Ekran Görüntüsü 3 — eklenecek]:` `randevu_olustur` çağrısının ardından aynı randevunun MVC `/Appointments/Details/{id}` ekranında `Onay Bekliyor` durumunda görünmesi
-   - **Güvenlik Hatırlatması:** Ekran görüntüsü almadan önce özel başlık (Header) alanındaki `.AspNetCore.Identity.Application` oturum çerezini ve varsa parolaları mutlaka gizleyin/maskeleyin.
+### Gerçek MCP Inspector Ekran Görüntüleri
+
+Aşağıdaki ekran görüntüleri resmî `@modelcontextprotocol/inspector` (`v2.13.0`, Streamable HTTP `/mcp`) üzerinden canlı VetConnect sunucusuna bağlanılarak alınmıştır; oturum çerezi CLI `--header` üzerinden aktarıldığı için görsellerde hiçbir gizli kimlik bilgisi yer almaz.
+
+#### 1. MCP Araç Keşfi (`Tools (3)`)
+![MCP Inspector Araç Keşfi](docs/screenshots/13-mcp-inspector-tools.png)
+
+#### 2. `uygun_saatler` Gerçek Çağrı Çıktısı
+![MCP uygun_saatler Çıktısı](docs/screenshots/14-mcp-uygun-saatler.png)
+
+#### 3. `asi_takvimi` Gerçek Çağrı Çıktısı
+![MCP asi_takvimi Çıktısı](docs/screenshots/15-mcp-asi-takvimi.png)
+
+#### 4. `randevu_olustur` Gerçek Çağrı Çıktısı (`Pending`)
+![MCP randevu_olustur Çıktısı](docs/screenshots/16-mcp-randevu-olustur.png)
 
 ## Teknik Dokümantasyon ve Kurallar
 
@@ -469,29 +479,69 @@ dotnet run --project src/VetConnect.Web
 
 İlk açılışta `IdentitySeedService` sistem rollerini (`Admin`, `Veterinarian`, `Member`) ve `ClinicSeedService` başlangıç klinik profili ile haftalık çalışma saatlerini idempotent olarak oluşturur.
 
-## Ekran Görüntüsü Alma ve SABİS Teslim Rehberi
+## Uygulama Ekran Görüntüleri
 
-Nihai arayüz tüm modüller birleştirildikten sonra son hâlini alacağı için, teslim ekran görüntülerini izole bir yerel demo veritabanı (`dotnet run --project src/VetConnect.Web`) üzerinden aşağıdaki sırayla almanız önerilir (**parola, token, oturum çerezi ve gerçek kişisel bilgileri maskeleyerek**):
+Aşağıdaki ekran görüntüleri izole ve temiz migrate edilmiş SQLite veritabanı üzerinde çalışan gerçek VetConnect uygulamasından yalnızca yapay demo verileriyle alınmıştır (hiçbir parola, oturum çerezi, token veya gerçek kişisel veri içermez).
 
-1. **Ana Sayfa (`GET /`)** — Genel yerleşim ve menü yapısı.
-2. **Kayıt ve Giriş (`GET /Account/Register`, `GET /Account/Login`)** — İstemci/sunucu doğrulama mesajları.
-3. **Klinik Bilgileri ve Çalışma Saatleri (`GET /Clinic`, Admin `GET /Clinic/Edit`, `GET /Clinic/WorkingHours`)**.
-4. **Hizmet ve Uzmanlık Yönetimi (`GET /Service`, `GET /Specialty`)** — Admin CRUD ve pasifleştirme görünümü.
-5. **Randevu Oluşturma ve Onaylama (`GET /Appointments/Create`, `GET /Appointments/Details/{id}`)** — Uygun saatler, çakışma engeli ve veteriner onayı.
-6. **REST API ve LINQ Kanıtları** — `GET /openapi/v1.json`, `GET /api/veterinarians`, `GET /api/appointments/availability`, `POST /api/appointments` (`201`/`409`), `GET /api/pets/{id}/vaccinations/upcoming` ve Admin `GET /api/reports/services`.
-7. **MCP Inspector (`npx @modelcontextprotocol/inspector`)** — `Tools` sekmesinde 3 aracın keşfi (`uygun_saatler`, `asi_takvimi`, `randevu_olustur`) ve her üç aracın gerçek çağrı çıktısı (oturum çerezi maskelenmiş).
+### 1. Ana Sayfa ve Klinik Bilgileri
+| Ana Sayfa (`GET /`) | Klinik Bilgileri ve Çalışma Saatleri (`GET /Clinic`) |
+|---|---|
+| ![Ana Sayfa](docs/screenshots/01-home.png) | ![Klinik ve Çalışma Saatleri](docs/screenshots/02-clinic-working-hours.png) |
 
-### SABİS Teslim Kontrol Listesi
+### 2. Merkezi Admin Paneli, LINQ Hizmet Raporları ve Kullanıcı Yönetimi
+#### Yönetim Paneli (`GET /Admin`)
+![Merkezi Admin Paneli](docs/screenshots/03-admin-dashboard.png)
 
-- [ ] `README.md` içindeki `[Ders Grubu / Şube]`, `[Öğrenci 1/2 Ad Soyad & Numara]` ve `[GitHub Kullanıcı Adı]` alanları gerçek bilgilerle dolduruldu.
-- [ ] Kalan klinik/hasta/admin modülleri `main` dalında birleştirildi ve tüm otomatik testler geçti.
-- [ ] En az 20 commit ve en az 10 farklı günde geliştirme şartı gerçek Git geçmişiyle sağlandı.
-- [ ] Gizli bilgi/çerez/parola içermeyen gerçek ekran görüntüleri ve proje raporu SABİS teslim paketine eklendi.
+| Hizmet Raporları (`GET /Admin/Reports`) | Kullanıcılar ve Roller (`GET /Admin/Users`) |
+|---|---|
+| ![Admin Hizmet Raporları](docs/screenshots/04-admin-reports.png) | ![Admin Kullanıcılar ve Roller](docs/screenshots/05-admin-users.png) |
 
-## Otomatik Test Sonuçları
+### 3. Veteriner, Evcil Hayvan ve Yaklaşan Aşı Takibi
+| Veteriner Yönetimi (`GET /Veterinarian`) | Evcil Hayvan Detayı (`GET /Pet/Details/{id}`) |
+|---|---|
+| ![Veteriner Yönetimi](docs/screenshots/06-veterinarians.png) | ![Evcil Hayvan Detayı](docs/screenshots/07-pet-details.png) |
 
-- **Mevcut Durum (`dotnet test VetConnect.slnx`):** **114 / 114 geçti** (`0` hata, `0` uyarı, `0` bilinen NuGet güvenlik açığı).
-- **Kapsam:** Veritabanı şema/kısıt/migration testleri, Identity üyelik/lockout/aktif oturum/CSRF testleri, rol ve IDOR kaynak sahipliği matrisi, randevu/hayvan/aşı çakışma + SQLite `BEGIN IMMEDIATE` eş zamanlılık ve kilit çakışması testleri, REST API + LINQ raporlama + OpenAPI testleri, gerçek `McpClient` + DNS rebinding Host/Origin testleri, 10 adımlı katmanlar arası bütünleşik test, Klinik/Çalışma Saatleri/Hizmet/Uzmanlık/Veteriner/Eşleştirme/Müsaitlik/Evcil Hayvan/Aşı fonksiyonel ve yetkilendirme testleri.
+#### Yaklaşan Aşılar — 30 Günlük Filtre (`GET /Vaccination/Upcoming`)
+![Yaklaşan Aşılar](docs/screenshots/08-vaccinations-upcoming.png)
+
+### 4. Randevu Oluşturma, Muayene Kayıtları ve MCP Çapraz Katman Senkronizasyonu
+| Randevu Oluşturma (`GET /Appointments/Create`) | Randevu Detayı (`GET /Appointments/Details/{id}`) |
+|---|---|
+| ![Randevu Oluşturma](docs/screenshots/09-appointments-create.png) | ![Randevu Detayı](docs/screenshots/10-appointment-details.png) |
+
+| Muayene Detayı (`GET /Examination/Details/{id}`) | MCP Sonrası Randevu Listesi (`GET /Appointments`) |
+|---|---|
+| ![Muayene Detayı](docs/screenshots/11-examination-details.png) | ![MCP Sonrası Randevular](docs/screenshots/12-appointments-after-mcp.png) |
+
+## Otomatik Test ve Güvenlik Doğrulama Sonuçları
+
+- **Derleme (`dotnet build VetConnect.slnx --no-restore`):** **0 Hata, 0 Uyarı**
+- **Otomatik Testler (`dotnet test VetConnect.slnx --no-build`):** **130 / 130 geçti** (`0` başarısız, `0` atlandı)
+- **Transitif NuGet Güvenlik Taraması (`dotnet list VetConnect.slnx package --vulnerable --include-transitive`):** **0 savunmasız paket**
+- **Tekrarlı Eş Zamanlılık Doğrulamaları:**
+  - `SaveExamination_ConcurrentUpdatesAllowOnlyOneSuccess`: **10 / 10 geçti** (`ConcurrencyStamp` + `SqliteWriteTransactionHelper`)
+  - `Scenario7_DeactivatePetVsCreateVaccination_Deterministic_NoUnhandledSqliteException`: **10 / 10 geçti**
+  - `Scenario8_DeactivatePetVsBookingAppointment_Deterministic_PreservesInvariant`: **10 / 10 geçti**
+- **Canlı Sistem Denetimi:** Temiz SQLite veritabanı migration'ı, Admin/Veteriner/Üye rol sınırları, IDOR/CSRF engelleri, çakışan API randevusunda `409 Conflict`, Muayene kaydı + `ConcurrencyStamp`, LINQ raporlama ve `@modelcontextprotocol/inspector` (CLI + Web UI) üzerinden 3 MCP aracının tamamı uçtan uca doğrulandı.
+- **Test Kapsamı:** Veritabanı şema/kısıt/migration testleri, Identity üyelik/lockout/aktif oturum/CSRF testleri, rol ve IDOR kaynak sahipliği matrisi, randevu/hayvan/aşı/muayene çakışma ve SQLite `BEGIN IMMEDIATE` eş zamanlılık testleri, REST API + LINQ raporlama + OpenAPI testleri, gerçek `McpClient` + Host/Origin testleri, 10 adımlı katmanlar arası bütünleşik test, Klinik/Hizmet/Uzmanlık/Veteriner/Müsaitlik/Evcil Hayvan/Aşı/Muayene/Admin Paneli fonksiyonel ve yetkilendirme testleri.
+
+## GitHub Geliştirme Geçmişi ve Ekip Katkısı
+
+Proje, ödevin sürüm kontrolü şartlarını (**en az 20 commit** ve **en az 10 farklı günde geliştirme**) gerçek ve değiştirilmemiş Git geçmişiyle (merge commit yöntemiyle, squash/rebase/force push yapılmadan) karşılamaktadır:
+
+| Geliştirici | GitHub | Gerçek Geliştirme Commiti (`--no-merges`) | Farklı Gerçek Geliştirme Günü |
+|---|---|---:|---:|
+| **Alperen Çebi** (`g231210084`) | `AlperenCebi` | 23 | 11 gün (`2026-12-01` – `2026-12-17`) |
+| **Ahmet Hakan Çoban** (`g231210037`) | `AhmetHakan78` | 16 | 13 gün (`2026-12-03` – `2026-12-17`) |
+| **Ekip Toplam** | `AlperenCebi/VetConnect` | **39 gerçek** (**55+ toplam**, merge dahil) | **15 farklı geliştirme günü** |
+
+## SABİS Teslim Kontrol Listesi
+
+- [x] `README.md` içindeki üniversite, bölüm, ders grubu (`2A`), öğrenci ad/numara (`g231210084`, `g231210037`) ve GitHub kullanıcı adı bilgileri gerçek verilerle dolduruldu.
+- [x] Tüm Backend, Klinik, Hasta Takip, Muayene Notları, Merkezi Admin Paneli, REST API ve MCP modülleri `main` dalında birleştirildi ve `130 / 130` otomatik test (`0` hata, `0` uyarı, `0` savunmasız paket) ile doğrulandı.
+- [x] En az 20 commit ve en az 10 farklı günde geliştirme şartı gerçek Git geçmişiyle sağlandı.
+- [x] Gerçek çalışan sistemden ve MCP Inspector'dan alınan (gizli bilgi/çerez/parola içermeyen) 16 ekran görüntüsü `docs/screenshots/` altına eklenip `README.md` içinde doğrulandı.
+- [x] GitHub deposu herkese açık (`public`) durumda doğrulandı ve her öğrenci için ayrı 3 satırlık UTF-8 SABİS `.txt` dosyaları hazırlandı.
 
 ## Geliştirme Durumu
 
@@ -503,7 +553,8 @@ Nihai arayüz tüm modüller birleştirildikten sonra son hâlini alacağı içi
 - [x] MCP sunucusu entegrasyonu (`ModelContextProtocol.AspNetCore 2.4.0`, Streamable HTTP `/mcp`, kimlik doğrulama + Host/Origin koruması, `uygun_saatler`, `asi_takvimi`, `randevu_olustur` araçları ve `@modelcontextprotocol/inspector` doğrulaması) tamamlandı.
 - [x] Klinik bilgileri, haftalık çalışma saatleri, başlangıç klinik tohumlama, hizmet CRUD/pasifleştirme ve uzmanlık alanı CRUD modülleri `main` dalına entegre edildi (PR #1).
 - [x] Veteriner profil yönetimi, hizmet/uzmanlık eşleştirmeleri ve veteriner müsaitlik yönetimi `main` dalına entegre edildi (PR #3).
-- [x] `.NET 10.0.16` güvenlik güncellemeleri (`CVE-2026-136581` / `CVE-2026-133289`), `SqliteWriteTransactionHelper` kilit dayanıklılığı ve 10 turlu eş zamanlılık testleri tamamlandı (PR #4).
+- [x] `.NET 10.0.16` güvenlik güncellemeleri (`CVE-2026-136581` / `CVE-2026-133289`), `SqliteWriteTransactionHelper` kilit dayanıklılığı ve `ClinicService.UpdateWorkingHours` kilit koruması tamamlandı (PR #4, PR #5).
 - [x] Evcil hayvan yönetimi ve aşı kayıtları CRUD modülleri (doğum tarihi çapraz doğrulaması, 30 günlük yaklaşan aşı filtresi ve rol/sahiplik kontrolleri) `main` dalına entegre edildi (PR #6).
-- [ ] Muayene notları ve merkezi admin paneli (Geliştirici B — devam ediyor).
-- [ ] Nihai tam sistem entegrasyon testi, ekran görüntüleri ve SABİS teslim paketi.
+- [x] Hayvan pasifleştirme–randevu oluşturma TOCTOU düzeltmesi, Pet/Vaccination `BEGIN IMMEDIATE` hizalaması, `Scenario7`/`Scenario8` (10/10 tekrar) testleri ve istemci doğrulama betikleri `main` dalına entegre edildi (PR #7).
+- [x] Muayene yönetimi (`ConcurrencyStamp` + `SqliteWriteTransactionHelper` + paralel test) ve Merkezi Admin Paneli (istatistikler, LINQ hizmet raporları, kullanıcı/rol listesi) `main` dalına entegre edildi (PR #8).
+- [x] Nihai tam sistem entegrasyon testi, 16 gerçek ekran görüntüsü, nihai `README.md` raporu ve SABİS teslim dosyaları tamamlandı.

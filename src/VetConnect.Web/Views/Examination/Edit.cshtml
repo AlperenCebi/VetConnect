@@ -1,0 +1,144 @@
+﻿@model VetConnect.Web.ViewModels.Examination.ExaminationFormViewModel
+
+@using VetConnect.Web.Models.Enums
+
+@{
+    ViewData["Title"] = "Muayene Bilgilerini Düzenle";
+
+    string statusText = Model.Status switch
+    {
+        AppointmentStatus.Approved => "Onaylandı",
+        AppointmentStatus.Completed => "Tamamlandı",
+        _ => "Diğer"
+    };
+}
+
+<h1 class="fw-bold mb-2">
+    Muayene Bilgilerini Düzenle
+</h1>
+
+<p class="text-muted mb-4">
+    Muayene notlarını, tanıyı ve tedavi planını giriniz.
+</p>
+
+<div class="card shadow-sm">
+
+    <div class="card-body p-4">
+
+        <dl class="row">
+
+            <dt class="col-sm-4">Evcil Hayvan</dt>
+            <dd class="col-sm-8">@Model.PetName</dd>
+
+            <dt class="col-sm-4">Hayvan Sahibi</dt>
+            <dd class="col-sm-8">@Model.OwnerName</dd>
+
+            <dt class="col-sm-4">Veteriner</dt>
+            <dd class="col-sm-8">@Model.VeterinarianName</dd>
+
+            <dt class="col-sm-4">Hizmet</dt>
+            <dd class="col-sm-8">@Model.ServiceName</dd>
+
+            <dt class="col-sm-4">Randevu Tarihi</dt>
+            <dd class="col-sm-8">
+                @Model.StartTimeLocal.ToString("dd.MM.yyyy HH:mm")
+            </dd>
+
+            <dt class="col-sm-4">Randevu Durumu</dt>
+            <dd class="col-sm-8">@statusText</dd>
+
+        </dl>
+
+        <hr />
+
+        <form asp-action="Edit"
+              asp-route-id="@Model.AppointmentId"
+              method="post">
+
+            <input asp-for="ConcurrencyStamp" type="hidden" />
+
+            <div asp-validation-summary="All"
+                 class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+
+                <label asp-for="ExaminationNotes"
+                       class="form-label"></label>
+
+                <textarea asp-for="ExaminationNotes"
+                          class="form-control"
+                          rows="5"
+                          maxlength="2000"></textarea>
+
+                <span asp-validation-for="ExaminationNotes"
+                      class="text-danger"></span>
+
+                <small class="text-muted">
+                    En fazla 2000 karakter.
+                </small>
+
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="Diagnosis"
+                       class="form-label"></label>
+
+                <textarea asp-for="Diagnosis"
+                          class="form-control"
+                          rows="3"
+                          maxlength="500"></textarea>
+
+                <span asp-validation-for="Diagnosis"
+                      class="text-danger"></span>
+
+                <small class="text-muted">
+                    En fazla 500 karakter.
+                </small>
+
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="TreatmentPlan"
+                       class="form-label"></label>
+
+                <textarea asp-for="TreatmentPlan"
+                          class="form-control"
+                          rows="5"
+                          maxlength="1000"></textarea>
+
+                <span asp-validation-for="TreatmentPlan"
+                      class="text-danger"></span>
+
+                <small class="text-muted">
+                    En fazla 1000 karakter.
+                </small>
+
+            </div>
+
+            <div class="alert alert-info">
+                Muayene bilgilerinin kaydedilmesi
+                randevunun durumunu değiştirmez.
+            </div>
+
+            <button type="submit"
+                    class="btn btn-primary">
+                Muayene Bilgilerini Kaydet
+            </button>
+
+            <a asp-action="Details"
+               asp-route-id="@Model.AppointmentId"
+               class="btn btn-outline-secondary">
+                İptal
+            </a>
+
+        </form>
+
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -102,6 +102,13 @@
                 Aşı Geçmişi
             </a>
 
+            <a asp-controller="Examination"
+               asp-action="Index"
+               asp-route-petId="@Model.Id"
+               class="btn btn-outline-primary">
+                Muayene Geçmişi
+            </a>
+
             @if (Model.IsActive &&
                 (User.IsInRole(AppRoles.Admin) ||
                  User.IsInRole(AppRoles.Veterinarian)))

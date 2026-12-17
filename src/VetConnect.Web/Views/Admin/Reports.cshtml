@@ -1,0 +1,217 @@
+﻿@model VetConnect.Web.DTOs.ServiceReportResponseDto
+
+@{
+    ViewData["Title"] = "Hizmet Raporları";
+}
+
+<h1 class="fw-bold mb-2">Hizmet Raporları</h1>
+
+<p class="text-muted mb-4">
+    Hizmetlerin randevu sayılarını ve tamamlanan
+    randevuların toplam ücretlerini görüntüleyin.
+</p>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+
+        <h5 class="fw-bold mb-3">Tarih Filtresi</h5>
+
+        <form asp-controller="Admin"
+              asp-action="Reports"
+              method="get">
+
+            <div asp-validation-summary="All"
+                 class="text-danger mb-3">
+            </div>
+
+            <div class="row g-3 align-items-end">
+
+                <div class="col-md-4">
+                    <label asp-for="FromDate" class="form-label">
+                        Başlangıç Tarihi
+                    </label>
+
+                    <input asp-for="FromDate"
+                           asp-format="{0:yyyy-MM-dd}"
+                           type="date"
+                           class="form-control" />
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="ToDate" class="form-label">
+                        Bitiş Tarihi
+                    </label>
+
+                    <input asp-for="ToDate"
+                           asp-format="{0:yyyy-MM-dd}"
+                           type="date"
+                           class="form-control" />
+                </div>
+
+                <div class="col-md-4">
+                    <div class="d-flex gap-2">
+
+                        <button type="submit"
+                                class="btn btn-primary">
+                            Raporu Getir
+                        </button>
+
+                        <a asp-action="Reports"
+                           class="btn btn-outline-secondary">
+                            Filtreyi Temizle
+                        </a>
+
+                    </div>
+                </div>
+
+            </div>
+
+        </form>
+
+    </div>
+</div>
+
+@if (ViewData.ModelState.IsValid)
+{
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+
+                    <h6 class="text-muted">
+                        Toplam Randevu
+                    </h6>
+
+                    <h2 class="fw-bold text-primary mb-0">
+                        @Model.TotalAppointmentsCount
+                    </h2>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+
+                    <h6 class="text-muted">
+                        Tamamlanan Randevular
+                    </h6>
+
+                    <h2 class="fw-bold text-success mb-0">
+                        @Model.TotalCompletedAppointmentsCount
+                    </h2>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+
+                    <h6 class="text-muted">
+                        Toplam Hizmet Ücreti
+                    </h6>
+
+                    <h2 class="fw-bold text-success mb-0">
+                        @Model.TotalCompletedServicesFee.ToString("N2") ₺
+                    </h2>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+
+            <h5 class="fw-bold mb-3">
+                Hizmet Bazında Randevu Raporu
+            </h5>
+
+            @if (Model.Services.Any())
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Hizmet Adı</th>
+                                <th>Toplam Randevu</th>
+                                <th>Tamamlanan Randevu</th>
+                                <th class="text-end">Toplam Ücret</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var service in Model.Services)
+                            {
+                                <tr>
+                                    <td>@service.ServiceName</td>
+
+                                    <td>
+                                        @service.TotalAppointmentsCount
+                                    </td>
+
+                                    <td>
+                                        @service.CompletedAppointmentsCount
+                                    </td>
+
+                                    <td class="text-end">
+                                        @service.CompletedServicesFeeTotal.ToString("N2") ₺
+                                    </td>
+                                </tr>
+                            }
+
+                        </tbody>
+
+                        <tfoot class="table-light fw-bold">
+                            <tr>
+                                <td>Genel Toplam</td>
+
+                                <td>
+                                    @Model.TotalAppointmentsCount
+                                </td>
+
+                                <td>
+                                    @Model.TotalCompletedAppointmentsCount
+                                </td>
+
+                                <td class="text-end">
+                                    @Model.TotalCompletedServicesFee.ToString("N2") ₺
+                                </td>
+                            </tr>
+                        </tfoot>
+
+                    </table>
+
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-info mb-0">
+                    Görüntülenecek hizmet kaydı bulunmamaktadır.
+                </div>
+            }
+
+        </div>
+    </div>
+
+    <div class="alert alert-info">
+        Ücret hesaplamalarına yalnızca tamamlanan randevular
+        dahil edilir. Randevu oluşturulduğu sırada kaydedilen
+        hizmet ücretleri esas alınır. Bu tutarlar tahsil edilmiş
+        gelir anlamına gelmez.
+    </div>
+}
+
+<a asp-controller="Admin"
+   asp-action="Index"
+   class="btn btn-outline-secondary">
+    Yönetim Paneline Dön
+</a>

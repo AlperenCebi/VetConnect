@@ -1,0 +1,159 @@
+﻿@model List<VetConnect.Web.ViewModels.Admin.AdminUserViewModel>
+@using VetConnect.Web.Security
+
+@{
+    ViewData["Title"] = "Kullanıcılar ve Roller";
+}
+
+<h1 class="fw-bold mb-2">Kullanıcılar ve Roller</h1>
+
+<p class="text-muted mb-4">
+    Sistemde kayıtlı kullanıcıları, rollerini ve hesap
+    durumlarını görüntüleyin.
+</p>
+
+<div class="row g-3 mb-4">
+
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+
+                <h6 class="text-muted">Toplam Kullanıcı</h6>
+
+                <h2 class="fw-bold text-primary mb-0">
+                    @Model.Count
+                </h2>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+
+                <h6 class="text-muted">Aktif Kullanıcılar</h6>
+
+                <h2 class="fw-bold text-success mb-0">
+                    @Model.Count(u => u.IsActive)
+                </h2>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+
+                <h6 class="text-muted">Pasif Kullanıcılar</h6>
+
+                <h2 class="fw-bold text-danger mb-0">
+                    @Model.Count(u => !u.IsActive)
+                </h2>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+
+        <h5 class="fw-bold mb-3">Kullanıcı Listesi</h5>
+
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ad Soyad</th>
+                            <th>E-posta</th>
+                            <th>Roller</th>
+                            <th>Hesap Durumu</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var user in Model)
+                        {
+                            <tr>
+
+                                <td>@user.FullName</td>
+
+                                <td>@user.Email</td>
+
+                                <td>
+                                    @if (user.Roles.Any())
+                                    {
+                                        foreach (var role in user.Roles)
+                                        {
+                                            var roleName =
+                                                AppRoles.DisplayNames
+                                                    .GetValueOrDefault(role, role);
+
+                                            var badgeClass = role switch
+                                            {
+                                                AppRoles.Admin => "bg-primary",
+                                                AppRoles.Veterinarian => "bg-success",
+                                                AppRoles.Member => "bg-secondary",
+                                                _ => "bg-dark"
+                                            };
+
+                                            <span class="badge @badgeClass me-1">
+                                                @roleName
+                                            </span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">
+                                            Rol atanmamış
+                                        </span>
+                                    }
+                                </td>
+
+                                <td>
+                                    @if (user.IsActive)
+                                    {
+                                        <span class="badge bg-success">
+                                            Aktif
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">
+                                            Pasif
+                                        </span>
+                                    }
+                                </td>
+
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-info mb-0">
+                Kayıtlı kullanıcı bulunmamaktadır.
+            </div>
+        }
+
+    </div>
+</div>
+
+<a asp-controller="Admin"
+   asp-action="Index"
+   class="btn btn-outline-secondary">
+    Yönetim Paneline Dön
+</a>

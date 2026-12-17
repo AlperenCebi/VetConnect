@@ -1,0 +1,120 @@
+﻿@model List<VetConnect.Web.ViewModels.Examination.ExaminationDisplayViewModel>
+
+@using VetConnect.Web.Models.Enums
+
+@{
+    ViewData["Title"] = "Muayene Kayıtları";
+
+    int? petId = ViewBag.PetId;
+}
+
+<h1 class="fw-bold mb-2">Muayene Kayıtları</h1>
+
+<p class="text-muted mb-4">
+    Muayene notlarını, tanıları ve tedavi planlarını
+    görüntüleyebilirsiniz.
+</p>
+
+@if (petId.HasValue)
+{
+    <a asp-action="Index"
+       class="btn btn-outline-secondary mb-3">
+        Tüm Muayene Kayıtları
+    </a>
+}
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">
+        Görüntülenebilecek muayene kaydı bulunmamaktadır.
+    </div>
+}
+else
+{
+    <div class="card shadow-sm">
+
+        <div class="table-responsive">
+
+            <table class="table table-hover align-middle mb-0">
+
+                <thead>
+                    <tr>
+                        <th>Evcil Hayvan</th>
+                        <th>Hayvan Sahibi</th>
+                        <th>Veteriner</th>
+                        <th>Hizmet</th>
+                        <th>Randevu Tarihi</th>
+                        <th>Muayene Durumu</th>
+                        <th>İşlemler</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @foreach (var examination in Model)
+                    {
+                        <tr>
+
+                            <td>@examination.PetName</td>
+
+                            <td>@examination.OwnerName</td>
+
+                            <td>@examination.VeterinarianName</td>
+
+                            <td>@examination.ServiceName</td>
+
+                            <td>
+                                @examination.StartTimeLocal.ToString("dd.MM.yyyy HH:mm")
+                            </td>
+
+                            <td>
+                                @if (examination.HasExamination)
+                                {
+                                    <span class="badge bg-success">
+                                        Bilgi Girildi
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning text-dark">
+                                        Bilgi Bekleniyor
+                                    </span>
+                                }
+                            </td>
+
+                            <td>
+                                <div class="d-flex flex-wrap gap-2">
+
+                                    <a asp-action="Details"
+                                       asp-route-id="@examination.AppointmentId"
+                                       class="btn btn-primary btn-sm">
+                                        Detaylar
+                                    </a>
+
+                                    @if (examination.CanEdit)
+                                    {
+                                        <a asp-action="Edit"
+                                           asp-route-id="@examination.AppointmentId"
+                                           class="btn btn-outline-primary btn-sm">
+
+                                            @(examination.HasExamination
+                                                ? "Düzenle"
+                                                : "Muayene Bilgisi Gir")
+
+                                        </a>
+                                    }
+
+                                </div>
+                            </td>
+
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+}

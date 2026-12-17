@@ -6,6 +6,7 @@ using VetConnect.Web.Models.Enums;
 using VetConnect.Web.Security;
 using VetConnect.Web.ViewModels.Examination;
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Data.Sqlite;
 
 namespace VetConnect.Web.Services;
 
@@ -249,9 +250,9 @@ public class ExaminationManagementService
     }
 
     public async Task<ServiceResult> SaveExaminationAsync(
-        ClaimsPrincipal actor,
-        int appointmentId,
-        ExaminationFormViewModel model)
+    ClaimsPrincipal actor,
+    int appointmentId,
+    ExaminationFormViewModel model)
     {
         if (actor.Identity?.IsAuthenticated != true)
         {
@@ -260,96 +261,111 @@ public class ExaminationManagementService
                 "Oturum açmanız gerekiyor.");
         }
 
-        using var transaction =
-            await _context.Database.BeginTransactionAsync();
+        // Eş zamanlı yazma işlemlerinde SQLite kilitlenmelerini
+        // ortak transaction ve yeniden deneme mekanizmasıyla yönetiyoruz.
+        return await SqliteWriteTransactionHelper.ExecuteAsync(
+            _context, async cancellationToken =>
+            {
+                if (!await IsActiveUserAsync(actor) ||
+                !actor.IsInRole(AppRoles.Veterinarian))
+                {
+                    return ServiceResult.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Muayene bilgilerini düzenleme yetkiniz yok.");
+                }
 
-        if (!await IsActiveUserAsync(actor) ||
-            !actor.IsInRole(AppRoles.Veterinarian))
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Muayene bilgilerini düzenleme yetkiniz yok.");
-        }
+                var appointment = await _context.Appointments
+                .SingleOrDefaultAsync(
+                    a => a.Id == appointmentId,
+                    cancellationToken);
 
-        var appointment = await _context.Appointments
-            .SingleOrDefaultAsync(
-                a => a.Id == appointmentId);
+                if (appointment == null)
+                {
+                    return ServiceResult.Failure(
+                    ServiceStatusCode.NotFound,
+                    "Randevu bulunamadı.");
+                }
 
-        if (appointment == null)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.NotFound,
-                "Randevu bulunamadı.");
-        }
+                // Yalnızca randevuya atanmış veteriner düzenleyebilir.
+                bool canEdit = await _ownershipService
+                .CanEditExaminationNotesAsync(
+                    actor, appointmentId);
 
-        // Yalnızca randevuya atanmış veteriner düzenleyebilir.
-        bool canEdit = await _ownershipService
-            .CanEditExaminationNotesAsync(
-                actor, appointmentId);
+                if (!canEdit)
+                {
+                    return ServiceResult.Failure(
+                    ServiceStatusCode.Forbidden,
+                    "Bu randevunun muayene bilgilerini düzenleyemezsiniz.");
+                }
 
-        if (!canEdit)
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Forbidden,
-                "Bu randevunun muayene bilgilerini düzenleyemezsiniz.");
-        }
+                // Randevu durumu transaction içerisinde kontrol edilir.
+                if (!IsEditableStatus(appointment.Status))
+                {
+                    return ServiceResult.Failure(
+                    ServiceStatusCode.Conflict,
+                    "Yalnızca onaylanmış veya tamamlanmış randevulara muayene bilgisi girilebilir.");
+                }
 
-        // Randevu durumunu kontrol et.
-        if (!IsEditableStatus(appointment.Status))
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Conflict,
-                "Yalnızca onaylanmış veya tamamlanmış randevulara muayene bilgisi girilebilir.");
-        }
+                var validationResult = ValidateExamination(model);
 
-        var validationResult = ValidateExamination(model);
+                if (!validationResult.Succeeded)
+                {
+                    return validationResult;
+                }
 
-        if (!validationResult.Succeeded)
-        {
-            return validationResult;
-        }
+                // Eski form sürümünün güncel kaydı ezmesini engelle.
+                if (appointment.ConcurrencyStamp !=
+                model.ConcurrencyStamp.GetValueOrDefault())
+                {
+                    return ServiceResult.Failure(
+                    ServiceStatusCode.Conflict,
+                    "Muayene kaydı başka bir işlem tarafından güncellendi. Sayfayı yeniden açınız.");
+                }
 
-        // Başka bir işlem kaydı değiştirmiş mi?
-        if (appointment.ConcurrencyStamp !=
-            model.ConcurrencyStamp.GetValueOrDefault())
-        {
-            return ServiceResult.Failure(
-                ServiceStatusCode.Conflict,
-                "Muayene kaydı başka bir işlem tarafından güncellendi. Sayfayı yeniden açınız.");
-        }
+                appointment.ExaminationNotes =
+                string.IsNullOrWhiteSpace(model.ExaminationNotes)
+                    ? null
+                    : model.ExaminationNotes.Trim();
 
-        appointment.ExaminationNotes =
-            string.IsNullOrWhiteSpace(model.ExaminationNotes)
-                ? null
-                : model.ExaminationNotes.Trim();
+                appointment.Diagnosis =
+                string.IsNullOrWhiteSpace(model.Diagnosis)
+                    ? null
+                    : model.Diagnosis.Trim();
 
-        appointment.Diagnosis =
-            string.IsNullOrWhiteSpace(model.Diagnosis)
-                ? null
-                : model.Diagnosis.Trim();
+                appointment.TreatmentPlan =
+                string.IsNullOrWhiteSpace(model.TreatmentPlan)
+                    ? null
+                    : model.TreatmentPlan.Trim();
 
-        appointment.TreatmentPlan =
-            string.IsNullOrWhiteSpace(model.TreatmentPlan)
-                ? null
-                : model.TreatmentPlan.Trim();
+                try
+                {
+                    await _context.SaveChangesAsync(cancellationToken);
 
-        try
-        {
-            await _context.SaveChangesAsync();
+                    return ServiceResult.Success();
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    _context.Entry(appointment).State =
+                    EntityState.Detached;
 
-            await transaction.CommitAsync();
+                    return ServiceResult.Failure(
+                    ServiceStatusCode.Conflict,
+                    "Kayıt eş zamanlı olarak değiştirildi. Sayfayı yeniden açıp tekrar deneyiniz.");
+                }
+                catch (DbUpdateException ex)
+                when (ex.InnerException is SqliteException
+                {
+                    SqliteErrorCode: 5 or 6
+                } sqliteException)
+                {
+                    // EF Core tarafından sarmalanan SQLite kilit hatasını
+                    // ortak helper'ın yeniden deneme mekanizmasına aktar.
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo
+                    .Capture(sqliteException).Throw();
 
-            return ServiceResult.Success();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            _context.Entry(appointment).State =
-                EntityState.Detached;
-
-            return ServiceResult.Failure(
-                ServiceStatusCode.Conflict,
-                "Kayıt eş zamanlı olarak değiştirildi. Sayfayı yeniden açıp tekrar deneyiniz.");
-        }
+                    throw;
+                }
+            });
     }
 
 }

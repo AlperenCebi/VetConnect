@@ -678,6 +678,141 @@ public class ExaminationManagementTests : IDisposable
             otherSaved.ConcurrencyStamp);
     }
 
+    // TEST 9:
+    // Paralel muayene güncellemelerinde yalnızca
+    // bir işlem başarılı olmalı, diğeri reddedilmelidir.
+    [Fact]
+    public async Task SaveExamination_ConcurrentUpdatesAllowOnlyOneSuccess()
+    {
+        var firstModel = await CreateModelAsync(_appointmentId);
+        var secondModel = await CreateModelAsync(_appointmentId);
+
+        firstModel.Diagnosis = "Birinci paralel kayit";
+        secondModel.Diagnosis = "Ikinci paralel kayit";
+
+        Assert.Equal(
+            firstModel.ConcurrencyStamp,
+            secondModel.ConcurrencyStamp);
+
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"VetConnect-Examination-{Guid.NewGuid():N}");
+
+        Directory.CreateDirectory(directory);
+
+        var databasePath = Path.Combine(directory, "test.db");
+
+        var connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = databasePath,
+            ForeignKeys = true,
+            Pooling = false,
+            DefaultTimeout = 5
+        }.ToString();
+
+        try
+        {
+            // Mevcut izole test veritabanının geçici kopyasını oluştur.
+            await using (var backupConnection =
+                new SqliteConnection(connectionString))
+            {
+                await backupConnection.OpenAsync();
+
+                _connection.BackupDatabase(backupConnection);
+            }
+
+            var options =
+                new DbContextOptionsBuilder<ApplicationDbContext>()
+                    .UseSqlite(connectionString)
+                    .Options;
+
+            var startSignal = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
+            int readyCount = 0;
+
+            async Task<ServiceResult> SaveAsync(
+                ExaminationFormViewModel model)
+            {
+                // Her işlem kendi DbContext ve bağlantısını kullanır.
+                await using var context =
+                    new ApplicationDbContext(options);
+
+                var ownershipService =
+                    new ResourceOwnershipService(context);
+
+                var appointmentService = new AppointmentService(
+                    context,
+                    ownershipService,
+                    TimeProvider.System,
+                    Options.Create(new AppointmentSchedulingOptions()),
+                    NullLogger<AppointmentService>.Instance);
+
+                var examinationService =
+                    new ExaminationManagementService(
+                        context,
+                        ownershipService,
+                        appointmentService);
+
+                // İki işlem de hazır olduğunda kayıt işlemlerini başlat.
+                if (Interlocked.Increment(ref readyCount) == 2)
+                {
+                    startSignal.TrySetResult(true);
+                }
+
+                await startSignal.Task.WaitAsync(
+                    TimeSpan.FromSeconds(10));
+
+                return await examinationService.SaveExaminationAsync(
+                    _veterinarian,
+                    _appointmentId,
+                    model);
+            }
+
+            var firstTask = Task.Run(() => SaveAsync(firstModel));
+            var secondTask = Task.Run(() => SaveAsync(secondModel));
+
+            var results = await Task.WhenAll(
+                firstTask, secondTask);
+
+            Assert.Single(results, r => r.Succeeded);
+
+            var failedResult = Assert.Single(
+                results, r => !r.Succeeded);
+
+            Assert.Equal(
+                ServiceStatusCode.Conflict,
+                failedResult.StatusCode);
+
+            // Başarılı işlemin bilgileri veritabanında korunmalıdır.
+            await using var verificationContext =
+                new ApplicationDbContext(options);
+
+            var saved = await verificationContext.Appointments
+                .AsNoTracking()
+                .SingleAsync(a => a.Id == _appointmentId);
+
+            var successfulModel = results[0].Succeeded
+                ? firstModel
+                : secondModel;
+
+            Assert.Equal(successfulModel.Diagnosis, saved.Diagnosis);
+
+            Assert.NotEqual(
+                firstModel.ConcurrencyStamp,
+                saved.ConcurrencyStamp);
+
+            Assert.Equal(
+                AppointmentStatus.Approved,
+                saved.Status);
+        }
+        finally
+        {
+            // Geçici test veritabanını temizle.
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     public void Dispose()
     {
         _context.Dispose();
